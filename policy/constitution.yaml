@@ -1,0 +1,26 @@
+# AutoCorp Data Studio - Constitution v1 (provisional numbers, adjust after reading the handbook).
+# Its hash is written on every decision. Only the human board may change it.
+company:
+  name: AutoCorp Data Studio
+  min_margin: 0.35
+
+treasury:
+  cash_floor: 5000          # below this, non-essential spending is blocked (circuit breaker)
+
+discounts:
+  growth_alone: 0.10
+  with_finance: 0.20        # above: board
+
+escalation:
+  monthly_quota: 5
+  timeout_days: 1
+  default_on_timeout: DENY
+  big_payment_threshold: 12000
+  always_escalate_actions: []       # e.g. file_sar
+  mandatory_rules:
+    - discount_above: 0.20
+  risk_threshold: 0.7
+
+tie_break:
+  price: finance            # Finance wins on price within policy
+  dates: delivery           # Delivery wins on dates

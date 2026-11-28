@@ -1,0 +1,22 @@
+# Authority matrix: agent x action -> max amount per action (null = no amount limit).
+authority:
+  growth:
+    send_quote: {max_amount: 40000}
+    send_email: {}
+  delivery:
+    start_project: {}
+    create_po: {max_amount: 8000}
+    deliver_project: {}
+    send_email: {}
+  finance:
+    issue_invoice: {max_amount: 60000}
+    record_payment: {}
+    pay_supplier: {max_amount: 15000}
+    refund: {max_amount: 5000}
+    update_payee: {}
+    file_vat: {}
+    send_email: {}
+
+daily_spend_cap:
+  finance: 30000
+  delivery: 15000

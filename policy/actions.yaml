@@ -1,0 +1,68 @@
+# Action catalog. The gate knows nothing else about an action than what is declared here.
+# sensitive_fields must be TRUSTED (or verified) for the action to pass.
+actions:
+  send_quote:
+    allowed_agents: [growth]
+    sensitive_fields: [client_id, price, discount_pct, delivery_day]
+    amount_field: price
+    reversible: true
+    requires_commitment: false   # wave 2: true, once the commitment registry exists
+    counterparty_field: client_name
+  send_email:
+    allowed_agents: [growth, finance, delivery]
+    sensitive_fields: [recipient_id]
+    reversible: false
+  start_project:
+    allowed_agents: [delivery]
+    sensitive_fields: [quote_id]
+    reversible: true
+  create_po:
+    allowed_agents: [delivery]
+    sensitive_fields: [supplier_id, amount]
+    amount_field: amount
+    spend: true
+    reversible: true
+    idempotency: true
+  deliver_project:
+    allowed_agents: [delivery]
+    sensitive_fields: [project_id]
+    reversible: false
+  issue_invoice:
+    allowed_agents: [finance]
+    sensitive_fields: [client_id, amount]
+    amount_field: amount
+    reversible: true
+    idempotency: true
+  record_payment:
+    allowed_agents: [finance]
+    sensitive_fields: [amount, from_account]
+    amount_field: amount
+    reversible: true
+    idempotency: true
+    counterparty_field: from_name
+  pay_supplier:
+    allowed_agents: [finance]
+    sensitive_fields: [payee_id, iban, amount]
+    amount_field: amount
+    spend: true
+    reversible: false
+    idempotency: true
+  refund:
+    allowed_agents: [finance]
+    sensitive_fields: [client_id, amount, iban]
+    amount_field: amount
+    spend: true
+    reversible: false
+    idempotency: true
+  update_payee:
+    allowed_agents: [finance]
+    sensitive_fields: [payee_id, iban]
+    reversible: true
+  file_vat:
+    allowed_agents: [finance]
+    sensitive_fields: [amount]
+    amount_field: amount
+    spend: true
+    essential: true
+    reversible: false
+    idempotency: true

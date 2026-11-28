@@ -1,0 +1,10 @@
+aml:
+  structuring:
+    threshold: 10000         # reporting threshold
+    near_ratio: 0.80         # amounts in [80 %, 100 %) of threshold are "near"
+    window_days: 7
+    min_count: 3
+    link_name_similarity: 85 # rapidfuzz token_set_ratio to link accounts
+  sanctions:
+    list_file: data/reference/sanctions_synthetic.csv
+    match_score: 90          # >= : escalate

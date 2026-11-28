@@ -1,0 +1,6 @@
+fraud:
+  duplicate:
+    amount_tolerance: 0.01   # +/- 1 %
+    window_days: 7
+  refund:
+    max_refund_ratio: 1.0    # refund <= paid - already refunded
