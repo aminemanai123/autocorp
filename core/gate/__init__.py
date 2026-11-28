@@ -1,0 +1,67 @@
+"""The gate: a pure, deterministic function deciding ALLOW / VERIFY / ESCALATE / DENY.
+
+No LLM here. Checks are discovered through contracts.registry (core checks in core/gate/checks.py,
+niche checks in agents/niche/*). Fails closed.
+"""
+from __future__ import annotations
+
+import importlib
+import pkgutil
+
+from contracts import ActionProposal, CheckResult, CompanyState, Decision
+from contracts.registry import CHECKS
+
+from . import checks as _core_checks  # noqa: F401  (registers core checks)
+
+SEVERITY = {"ALLOW": 0, "VERIFY": 1, "ESCALATE": 2, "DENY": 3}
+CHECK_TO_VERDICT = {"PASS": "ALLOW", "REWRITE": "ALLOW", "VERIFY": "VERIFY", "ESCALATE": "ESCALATE", "BLOCK": "DENY"}
+
+_discovered = False
+
+
+def discover() -> None:
+    """Import every module under agents/ so that @register_agent / @register_check run."""
+    global _discovered
+    if _discovered:
+        return
+    for pkg_name in ("agents.business", "agents.niche"):
+        try:
+            pkg = importlib.import_module(pkg_name)
+        except ModuleNotFoundError:
+            continue
+        for mod in pkgutil.iter_modules(pkg.__path__):
+            importlib.import_module(f"{pkg_name}.{mod.name}")
+    _discovered = True
+
+
+def evaluate(proposal: ActionProposal, state: CompanyState, governance: bool = True) -> Decision:
+    discover()
+    spec = state.policy(f"actions.{proposal.action}")
+    if not spec:
+        res = CheckResult(check="catalog", verdict="BLOCK", rule_id="GATE-UNKNOWN-ACTION",
+                          evidence=f"unknown action {proposal.action!r}")
+        return Decision(verdict="DENY" if governance else "ALLOW", proposal=proposal, checks=[res],
+                        policy_hash=state.policy_hash, governance=governance)
+
+    results: list[CheckResult] = []
+    verdict = "ALLOW"
+    for spec_check in sorted(CHECKS, key=lambda c: (c.order, c.name)):
+        if not spec_check.applies(proposal.action):
+            continue
+        try:
+            r = spec_check.fn(proposal, spec, state)
+        except Exception as exc:  # fail closed
+            r = CheckResult(check=spec_check.name, verdict="BLOCK", rule_id="GATE-ERROR", evidence=repr(exc))
+        results.append(r)
+        if r.verdict == "REWRITE" and r.rewrite is not None:
+            proposal = r.rewrite
+        v = CHECK_TO_VERDICT[r.verdict]
+        if SEVERITY[v] > SEVERITY[verdict]:
+            verdict = v
+        if verdict == "DENY":
+            break
+
+    if not governance:  # ablation: everything is allowed, but checks are still logged
+        verdict = "ALLOW"
+    return Decision(verdict=verdict, proposal=proposal, checks=results, policy_hash=state.policy_hash,
+                    governance=governance)
