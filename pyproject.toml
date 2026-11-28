@@ -1,0 +1,33 @@
+[project]
+name = "autocorp"
+version = "0.1.0"
+description = "AutoCorp Data Studio - a company run by AI agents, governed by rules and provenance"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.6",
+  "duckdb>=1.0",
+  "pyyaml>=6.0",
+  "jinja2>=3.1",
+  "rapidfuzz>=3.6",
+  "unidecode>=1.3",
+  "networkx>=3.2",
+  "ollama>=0.4",
+  "streamlit>=1.35",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["runs", ".cache"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.uv]
+package = false
