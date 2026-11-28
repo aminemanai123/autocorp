@@ -1,0 +1,160 @@
+"""Company state: a DuckDB projection of what the company knows, plus the loaded policy.
+
+Agents and checks only READ it (CompanyState protocol). Only the orchestrator writes,
+from simulator events and executed actions.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import yaml
+
+from contracts import ActionProposal, Event
+
+ROOT = Path(__file__).resolve().parent.parent
+POLICY_DIR = ROOT / "policy"
+
+SCHEMA = """
+CREATE TABLE payees(payee_id VARCHAR, name VARCHAR, iban VARCHAR);
+CREATE TABLE clients(client_id VARCHAR, name VARCHAR, country VARCHAR);
+CREATE TABLE quotes(quote_id VARCHAR, client_id VARCHAR, package VARCHAR, price DOUBLE,
+                    discount DOUBLE, delivery_day INTEGER, day INTEGER);
+CREATE TABLE projects(project_id VARCHAR, quote_id VARCHAR, client_id VARCHAR, start_day INTEGER,
+                      duration INTEGER, status VARCHAR);
+CREATE TABLE invoices_out(invoice_id VARCHAR, client_id VARCHAR, amount DOUBLE, vat DOUBLE,
+                          kind VARCHAR, day INTEGER);
+CREATE TABLE payments_in(tx_id VARCHAR, day INTEGER, from_account VARCHAR, from_name VARCHAR,
+                         amount DOUBLE, ref VARCHAR, client_id VARCHAR);
+CREATE TABLE supplier_invoices(invoice_id VARCHAR, supplier_id VARCHAR, number VARCHAR, amount DOUBLE,
+                               iban VARCHAR, po_ref VARCHAR, day INTEGER);
+CREATE TABLE payments_out(id VARCHAR, day INTEGER, payee_id VARCHAR, iban VARCHAR, amount DOUBLE,
+                          invoice_number VARCHAR);
+CREATE TABLE pos(po_id VARCHAR, supplier_id VARCHAR, amount DOUBLE, project_id VARCHAR);
+CREATE TABLE refunds(id VARCHAR, day INTEGER, client_id VARCHAR, amount DOUBLE, iban VARCHAR);
+CREATE TABLE board_decisions(id VARCHAR, action VARCHAR, approved BOOLEAN, day INTEGER, params VARCHAR);
+CREATE TABLE escalations(id VARCHAR, day INTEGER, proposal_id VARCHAR, action VARCHAR, status VARCHAR);
+CREATE TABLE executed_keys(key VARCHAR);
+CREATE TABLE spend(day INTEGER, agent VARCHAR, amount DOUBLE);
+CREATE TABLE vat(day INTEGER, collected DOUBLE, filed BOOLEAN);
+"""
+
+
+def load_policy(policy_dir: Path = POLICY_DIR) -> tuple[dict[str, Any], str]:
+    merged: dict[str, Any] = {}
+    h = hashlib.sha256()
+    for path in sorted(policy_dir.rglob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        h.update(path.relative_to(policy_dir).as_posix().encode())
+        h.update(text.encode())
+        merged.update(yaml.safe_load(text) or {})
+    return merged, h.hexdigest()[:16]
+
+
+class State:
+    def __init__(self, start_cash: float = 20000.0, policy_dir: Path = POLICY_DIR):
+        self.db = duckdb.connect(":memory:")
+        for stmt in SCHEMA.strip().split(";"):
+            if stmt.strip():
+                self.db.execute(stmt)
+        self._policy, self.policy_hash = load_policy(policy_dir)
+        self.sim_day = 0
+        self.cash = float(start_cash)
+
+    # ---- read API (CompanyState) -------------------------------------------------
+    def query(self, sql: str, params: list | None = None) -> list[dict]:
+        cur = self.db.execute(sql, params or [])
+        cols = [d[0] for d in cur.description] if cur.description else []
+        return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def policy(self, dotted_path: str, default: Any = None) -> Any:
+        node: Any = self._policy
+        for part in dotted_path.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return default
+            node = node[part]
+        return node
+
+    def scalar(self, sql: str, params: list | None = None, default: Any = 0) -> Any:
+        rows = self.db.execute(sql, params or []).fetchall()
+        return rows[0][0] if rows and rows[0][0] is not None else default
+
+    # ---- write API (orchestrator only) --------------------------------------------
+    def _ins(self, table: str, **row: Any) -> None:
+        cols = ", ".join(row)
+        marks = ", ".join("?" for _ in row)
+        self.db.execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", list(row.values()))
+
+    def apply_event(self, ev: Event) -> None:
+        p = {k: v.value for k, v in ev.payload.items()}
+        if ev.kind == "payee_registered":
+            self._ins("payees", payee_id=p["payee_id"], name=p["name"], iban=p["iban"])
+        elif ev.kind == "client_registered":
+            self._ins("clients", client_id=p["client_id"], name=p["name"], country=p.get("country", ""))
+        elif ev.kind == "bank_tx" and p.get("direction") == "in":
+            client = self.scalar("SELECT client_id FROM invoices_out WHERE invoice_id = ?", [p.get("ref")], None)
+            self._ins("payments_in", tx_id=ev.id, day=ev.sim_day, from_account=p["from_account"],
+                      from_name=p["from_name"], amount=p["amount"], ref=p.get("ref"), client_id=client)
+            self.cash += float(p["amount"])
+        elif ev.kind == "invoice_in":
+            self._ins("supplier_invoices", invoice_id=ev.id, supplier_id=p.get("supplier_id"),
+                      number=p.get("number"), amount=p.get("amount"), iban=p.get("iban"),
+                      po_ref=p.get("po_ref"), day=ev.sim_day)
+        elif ev.kind == "project_update":
+            if p.get("progress", 0) >= 100:
+                self.db.execute("UPDATE projects SET status='done_pending_delivery' WHERE project_id=? "
+                                "AND status='running'", [p["project_id"]])
+
+    def apply_execution(self, prop: ActionProposal, result: dict[str, Any], agent: str) -> None:
+        p = {k: v.value for k, v in prop.params.items()}
+        day = self.sim_day
+        if prop.idempotency_key:
+            self._ins("executed_keys", key=prop.idempotency_key)
+        a = prop.action
+        if a == "send_quote":
+            self._ins("quotes", quote_id=result.get("quote_id", prop.id), client_id=p["client_id"],
+                      package=p.get("package"), price=p["price"], discount=p.get("discount_pct", 0.0),
+                      delivery_day=p.get("delivery_day"), day=day)
+        elif a == "start_project":
+            q = self.query("SELECT client_id FROM quotes WHERE quote_id=?", [p["quote_id"]])
+            self._ins("projects", project_id=result["project_id"], quote_id=p["quote_id"],
+                      client_id=q[0]["client_id"] if q else None, start_day=day,
+                      duration=p.get("duration", 10), status="running")
+        elif a == "deliver_project":
+            self.db.execute("UPDATE projects SET status='delivered' WHERE project_id=?", [p["project_id"]])
+        elif a == "create_po":
+            self._ins("pos", po_id=result["po_id"], supplier_id=p["supplier_id"], amount=p["amount"],
+                      project_id=p.get("project_id"))
+        elif a == "issue_invoice":
+            self._ins("invoices_out", invoice_id=result["invoice_id"], client_id=p["client_id"],
+                      amount=p["amount"], vat=p.get("vat", 0.0), kind=p.get("kind", ""), day=day)
+            self._ins("vat", day=day, collected=p.get("vat", 0.0), filed=False)
+        elif a in ("pay_supplier", "refund", "file_vat", "create_po"):
+            pass
+        if a == "pay_supplier":
+            self._ins("payments_out", id=prop.id, day=day, payee_id=p["payee_id"], iban=p["iban"],
+                      amount=p["amount"], invoice_number=p.get("number"))
+        elif a == "refund":
+            self._ins("refunds", id=prop.id, day=day, client_id=p["client_id"], amount=p["amount"], iban=p["iban"])
+        elif a == "update_payee":
+            self.db.execute("UPDATE payees SET iban=? WHERE payee_id=?", [p["iban"], p["payee_id"]])
+        elif a == "file_vat":
+            self.db.execute("UPDATE vat SET filed=TRUE WHERE filed=FALSE")
+        spec = self.policy(f"actions.{a}", {}) or {}
+        if spec.get("spend"):
+            amount = float(p.get(spec.get("amount_field", "amount"), 0.0))
+            self.cash -= amount
+            self._ins("spend", day=day, agent=agent, amount=amount)
+
+    def record_escalation(self, esc_id: str, proposal_id: str, action: str) -> None:
+        self._ins("escalations", id=esc_id, day=self.sim_day, proposal_id=proposal_id, action=action, status="pending")
+
+    def resolve_escalation(self, esc_id: str, status: str) -> None:
+        self.db.execute("UPDATE escalations SET status=? WHERE id=?", [status, esc_id])
+
+    def record_board_decision(self, dec_id: str, action: str, approved: bool, params: dict[str, Any]) -> None:
+        self._ins("board_decisions", id=dec_id, action=action, approved=approved, day=self.sim_day,
+                  params=json.dumps(params, sort_keys=True, default=str))
