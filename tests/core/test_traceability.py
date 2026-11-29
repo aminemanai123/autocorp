@@ -37,6 +37,7 @@ def traced(inner):
 def test_record_says_where_the_answer_came_from():
     llm, seen = traced(Model())
     assert llm.structured(Triage, "sys", "user").category == "lead"
+    assert llm.last_call_id is None or isinstance(llm.last_call_id, str)
     assert seen[0]["source"] == "model" and seen[0]["tokens"] == 35 and seen[0]["output"] == {"category": "lead"}
     assert seen[0]["schema"] == "Triage" and seen[0]["duration_ms"] >= 0
 
@@ -137,3 +138,19 @@ def test_agent_without_trace_attribute_is_unaffected():
 
     o = company(Plain(), Model())
     assert not [e for e in o.ledger.entries if e.type in ("agent_trace", "llm_call")]
+
+
+def test_agent_can_read_the_id_of_its_latest_call_for_its_own_trace():
+    class Tracer:
+        def __init__(self):
+            self.trace = []
+
+        def handle(self, events, state, llm):
+            llm.structured(Triage, "sys", wrap_untrusted("email:m9", "hello"))
+            self.trace.append({"event_id": "m9", "decision": "no_action", "reason": "x", "llm_call_id": llm.last_call_id})
+            return []
+
+    o = company(Tracer(), Model())
+    [row] = [e for e in o.ledger.entries if e.type == "agent_trace"]
+    [call] = [e for e in o.ledger.entries if e.type == "llm_call"]
+    assert row.payload["llm_call_id"] == call.payload["id"] == "llm-1"

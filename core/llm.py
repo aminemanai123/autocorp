@@ -170,6 +170,7 @@ class TracingLLM:
 
     def __init__(self, inner, sink) -> None:
         self.inner, self.sink = inner, sink
+        self.last_call_id: str | None = None  # id of the latest call, for an agent's own trace entry
 
     def __getattr__(self, name):  # usage, warmup, begin_day, drain, skipped ...
         return getattr(self.inner, name)
@@ -188,7 +189,7 @@ class TracingLLM:
             source = "cache"
         else:
             source = "model"
-        self.sink({
+        self.last_call_id = self.sink({
             "schema": getattr(schema, "__name__", str(schema)),
             "input_hash": hashlib.sha256(f"{system}\x00{user}".encode()).hexdigest()[:16],
             "sources": sorted(set(re.findall(r'source="([^"]+)"', user))),  # untrusted sources quoted in the prompt

@@ -105,12 +105,13 @@ class Orchestrator:
                 time.sleep(self.pace_s)
 
     # ------------------------------------------------------------------------------
-    def _record_llm_call(self, rec: dict) -> None:
+    def _record_llm_call(self, rec: dict) -> str:
         self._call_seq += 1
         rec = {"id": f"llm-{self._call_seq}", "agent": self._agent_now, **rec}
         self._calls.append(rec)
         self.ledger.append("llm_call", self.state.sim_day, {k: v for k, v in rec.items() if k != "sources"},
                            agent=self._agent_now)
+        return rec["id"]
 
     def _run_agent(self, name: str, agent, events: list[Event]) -> list[ActionProposal]:
         """agent.handle() + its traces: llm_call entries, `agent_trace` entries for non-decisions
