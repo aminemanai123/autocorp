@@ -8,7 +8,7 @@ from typing import Any
 
 from contracts import ActionProposal, CheckResult, Decision, Event
 from contracts.registry import AGENTS
-from core import gate, planning
+from core import board_brief, gate, planning
 from core.gate import commitments
 from core.gate.cases import CaseBook
 from core.gate.pipeline import decide
@@ -336,6 +336,19 @@ class Orchestrator:
             "aml_case_ids": case.aml_case_ids,
             "quota_used": self.stats["escalations"], "quota": quota}, agent=d.proposal.agent)
         self._match_board_answer(esc_id, d.proposal)
+        self._write_board_brief(esc_id, d, risk)
+
+    def _write_board_brief(self, esc_id: str, d: Decision, risk: dict[str, Any]) -> None:
+        """LLM-written note for the board, journaled and linked to its llm_call ids. Never changes verdict or risk."""
+        start, self._agent_now = len(self._calls), "board"
+        try:
+            brief = board_brief.make(self.llm, d, risk, esc_id)
+            brief["llm_call_ids"] = [c["id"] for c in self._calls[start:]]
+            self.ledger.append("board_brief", self.state.sim_day, brief, agent="board")
+        except Exception as exc:  # a failing note must never stop an escalation
+            self.ledger.append("board_brief_error", self.state.sim_day, {"escalation_id": esc_id, "error": repr(exc)})
+        finally:
+            self._agent_now = None
 
     def _match_board_answer(self, esc_id: str, p: ActionProposal) -> None:
         """Pair a file answer with this escalation when ALL fields of its `match` equal the proposal's facts

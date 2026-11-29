@@ -49,10 +49,12 @@ def decisions(entries: list[dict]) -> list[dict]:
 
 def escalations(entries: list[dict]) -> list[dict]:
     resolved = {e["payload"]["escalation_id"]: e["payload"]["status"] for e in entries if e["type"] == "board_resolution"}
+    briefs = {e["payload"]["escalation_id"]: e["payload"] for e in entries if e["type"] == "board_brief"}
     return [{"id": e["payload"]["id"], "day": e["sim_day"], "agent": e["agent"], "action": e["payload"]["action"],
              "reason": e["payload"]["reason"], "deadline": e["payload"]["deadline_day"],
              "status": resolved.get(e["payload"]["id"], "pending"),
-             "params": {k: v["value"] for k, v in e["payload"]["params"].items()}}
+             "params": {k: v["value"] for k, v in e["payload"]["params"].items()},
+             "brief": briefs.get(e["payload"]["id"])}
             for e in entries if e["type"] == "escalation"]
 
 
@@ -89,8 +91,8 @@ def aml_cases(entries: list[dict]) -> list[dict]:
 
 def risk_escalations(escalation_rows: list[dict], aml_case_ids: set[str]) -> list[dict]:
     return [
-        {**{k: v for k, v in row.items() if k != "params"}, "reason": "Détails réservés au conseil"}
-        if row["id"] in aml_case_ids else row
+        {**{k: v for k, v in row.items() if k not in ("params", "brief")}, "reason": "Détails réservés au conseil"}
+        if row["id"] in aml_case_ids else {k: v for k, v in row.items() if k != "brief"}
         for row in escalation_rows
     ]
 

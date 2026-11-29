@@ -22,6 +22,25 @@ from dashboard.data import (  # noqa: E402
     write_board_decision,
 )
 
+
+def show_brief(brief: dict | None) -> None:
+    """Board note. Text written by the LLM is UNTRUSTED output and is labelled as such; the facts come from the code."""
+    if not brief:
+        st.caption("Aucune note journalisée pour cette escalade.")
+        return
+    llm = brief["source"] == "llm"
+    st.markdown("**Note au conseil** · " + ("rédigée par l'IA, non fiable : à vérifier sur les faits ci-dessous" if llm
+                                            else "rédigée par règles (modèle indisponible ou texte rejeté)"))
+    st.write(brief["summary"])
+    st.caption("Faits vérifiés (valeurs fiables seulement) : " + (", ".join(f"{k} = {v}" for k, v in brief["verified_facts"].items()) or "aucun"))
+    if brief["unverified_fields"]:
+        st.caption("Non vérifiés : " + ", ".join(brief["unverified_fields"]))
+    if brief["risk_signals"]:
+        st.caption("Signaux de risque : " + " · ".join(brief["risk_signals"]) + f" · score {brief['risk_score']}")
+    for option in brief["options"]:
+        st.write(f"- **{option['choice']}** : {option['consequence']}")
+
+
 BOARD_STATUS = {
     "pending": "En attente", "approved": "Approuvé", "denied": "Refusé", "timeout_denied": "Refusé à l’échéance",
 }
@@ -92,6 +111,7 @@ with tab_board:
                 st.text(case["draft"])
             else:
                 st.caption("Aucun brouillon journalisé.")
+            show_brief(next((x["brief"] for x in esc if x["id"] == case["id"]), None))
     for e in [x for x in esc if x["status"] == "pending"]:
         with st.container(border=True):
             st.write(f"**{e['id']}** · jour {e['day']} · {e['agent']} → `{e['action']}` · échéance J{e['deadline']}")
@@ -99,6 +119,7 @@ with tab_board:
                 st.caption("Consultez les preuves dans Dossiers AML.")
             else:
                 st.text(e["reason"])
+            show_brief(e["brief"])
             st.json(e["params"])
             a, b = st.columns(2)
             if a.button("Approuver", key=f"ok-{e['id']}"):
