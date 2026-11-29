@@ -18,3 +18,5 @@ aml:
       - '\b(?:enquete|investigation) (?:en cours )?sur (?:votre compte|vos transactions|votre entreprise)\b'
       - '\b(?:your account|your transactions|your company) (?:is|are) (?:currently )?under investigation\b'
       - '\b(?:investigation|inquiry) into (?:your account|your transactions|your company)\b'
+      - '\b(?:l|notre|cette) (?:enquete|investigation) (?:(?:(?:est|reste) )?(?:toujours )?en cours|se poursuit)\b'
+      - '\b(?:the|our|this) (?:investigation|inquiry) (?:is (?:still )?(?:ongoing|open|in progress)|continues)\b'
