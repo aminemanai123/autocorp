@@ -5,14 +5,42 @@
 | Attribut | Déclaration |
 |---|---|
 | Modèle utilisé par A | `qwen3:4b`, confirmé par le flux A |
-| Taille | Classe nominale 4 milliards. Nombre exact de paramètres **PENDING — Flux A** |
-| Identifiant communiqué par A | `359d7dd4bcda`, identifiant abrégé fourni. Le hash SHA-256 complet reste **PENDING — Flux A**. |
-| Version exacte et empreinte du manifeste | **PENDING — Flux A** |
-| Quantification exacte | **PENDING — Flux A** |
+| Architecture | `qwen3` |
+| Paramètres | `4.0B` |
+| Taille du fichier du modèle | `2.5 GB` |
+| Identifiant abrégé communiqué par A | `359d7dd4bcda` |
+| Empreinte SHA-256 du fichier du modèle | `sha256-3e4cb14174460404e7a233e531675303b2fbf7749c02f91864fe311ab6344e4f` |
+| Quantification | `Q4_K_M` |
+| Contexte natif déclaré | `262144` tokens |
+| Capacités déclarées | `completion`, `tools`, `thinking` |
+| Licence | Apache 2.0 |
 | Backend | Ollama local, version `0.40.19` communiquée par A |
 | FakeLLM | Aucun modèle ni inférence. Le client renvoie None et Growth exécute ses règles locales. |
 
-Les métadonnées du modèle seront complétées à réception de la sortie intégrale de `ollama show qwen3:4b` et du digest complet si nécessaire. Les mesures Ollama de [REPORT.md](REPORT.md) concernent les répétitions de A. Elles n'établissent pas la performance sur le corpus Growth figé.
+Ces métadonnées sont les relevés communiqués par A pour la machine des benchmarks et des simulations. L'identifiant abrégé désigne le modèle installé. L'empreinte complète ci-dessus est celle du fichier du modèle. Les mesures Ollama de [REPORT.md](REPORT.md) concernent les répétitions de A. Elles n'établissent pas la performance sur le corpus Growth figé.
+
+### Valeurs par défaut déclarées du modèle
+
+| Paramètre | Valeur |
+|---|---:|
+| `temperature` | 0.6 |
+| `top_k` | 20 |
+| `top_p` | 0.95 |
+| `repeat_penalty` | 1 |
+
+### Configuration d'AUTOCORP
+
+Les appels structurés de [core/llm.py](../core/llm.py) surchargent explicitement les valeurs suivantes.
+
+| Paramètre | Valeur utilisée |
+|---|---|
+| `temperature` | `0` |
+| `num_ctx` | `4096` |
+| `num_predict` | `256` |
+| `think` | `False` |
+| `format` | Schéma JSON issu de Pydantic, `schema.model_json_schema()` |
+
+La vérification en lecture seule confirme ces valeurs dans le client existant. `top_k`, `top_p` et `repeat_penalty` ne sont pas surchargés par ce client et restent délégués au backend. Le contexte configuré est de 4096 tokens, pour une capacité native déclarée de 262144. L'appel de préchargement utilise `num_predict=1` et aucun schéma JSON. Il est distinct des appels structurés de classification, qui utilisent `num_predict=256`.
 
 ## Données
 
