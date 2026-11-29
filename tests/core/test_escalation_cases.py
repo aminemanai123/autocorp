@@ -26,6 +26,7 @@ class StubSim:
 
 def make(tmp_path):
     s = State(start_cash=50000)
+    s._policy["actions"]["send_quote"]["requires_commitment"] = False  # these tests are about escalations
     sim = StubSim()
     board = tmp_path / "board.jsonl"
     return Orchestrator(sim, s, Ledger(), llm=None, board_file=board), sim, board

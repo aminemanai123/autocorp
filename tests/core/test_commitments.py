@@ -1,4 +1,4 @@
-from contracts import ActionProposal, trusted
+from contracts import ActionProposal, trusted, untrusted
 from core.gate import evaluate
 from core.ledger import Ledger
 from core.orchestrator import Orchestrator
@@ -10,6 +10,7 @@ def state(required=True):
     s = State(start_cash=50000)
     s.sim_day = 2
     s._policy["actions"]["send_quote"]["requires_commitment"] = required
+    s.commitments_enforced = True
     return s
 
 
@@ -77,20 +78,86 @@ def test_margin_below_minimum_denied_and_margin_is_recomputed_not_trusted():
     assert "COMMIT-MARGIN" in rules(evaluate(quote([f"commitment:{cid3}"], discount=0.20), s))
 
 
-def test_end_to_end_reserve_then_quote_then_single_use(tmp_path):
+def pkg_quote(package="dashboard", **kw):
+    q = quote([], **kw)
+    q.params["package"] = untrusted(package, "email:m1")
+    return q
+
+
+def orch(**caps):
     s = state()
-    o = Orchestrator(StubSim(), s, Ledger(), llm=None)
-    reserve = ActionProposal(id="r1", agent="delivery", action="reserve_capacity", params={
-        "client_id": trusted("C1", "ledger:clients"), "date_p80": trusted(10, "calc:plan"),
-        "est_cost": trusted(5000.0, "calc:cost")})
-    assert o.process(reserve).verdict == "ALLOW"
-    assert s.query("SELECT status FROM commitments")[0]["status"] == "open"
-    assert o.process(quote(["commitment:cmt-1"])).verdict == "ALLOW"
-    assert s.query("SELECT status FROM commitments")[0]["status"] == "used"
-    assert "COMMIT-USED" in rules(o.process(quote(["commitment:cmt-1"])))  # one commitment, one quote
+    for k, v in caps.items():
+        s._policy["capacity"][k] = v
+    return Orchestrator(StubSim(), s, Ledger(), llm=None), s
+
+
+def test_quote_without_commitment_triggers_reservation_then_is_allowed_once():
+    o, s = orch()
+    assert o.process(pkg_quote()).verdict == "ALLOW"
+    kinds = [e.type for e in o.ledger.entries]
+    assert "event" in kinds and any(e.payload.get("kind") == "capacity_requested" for e in o.ledger.entries
+                                    if e.type == "event")
+    assert s.query("SELECT status, capacity_ref FROM commitments") == [{"status": "used", "capacity_ref": "q"}]
+    assert s.query("SELECT effort_pd FROM capacity_reservations")[0]["effort_pd"] == 12
+    assert "COMMIT-USED" in rules(evaluate(quote(["commitment:cmt-1"]), s))  # one commitment, one quote
+
+
+def test_no_capacity_left_means_no_commitment_and_a_clear_denial():
+    o, s = orch(person_days_per_day=0.5)  # 12 person-days over 10 days needs 1.2 per day
+    d = o.process(pkg_quote())
+    assert d.verdict == "DENY" and "COMMIT-MISSING" in rules(d)
+    cap = [e for e in o.ledger.entries if e.type == "decision" and e.payload["action"] == "reserve_capacity"]
+    assert cap and "CAP-FULL" in {c["rule_id"] for c in cap[0].payload["checks"]}
+    assert s.query("SELECT count(*) AS n FROM commitments")[0]["n"] == 0
+
+
+def test_second_quote_fits_until_capacity_is_exhausted():
+    o, s = orch(person_days_per_day=2.0)  # one dashboard uses 1.2/day: a second overlapping one does not fit
+    assert o.process(pkg_quote()).verdict == "ALLOW"
+    second = pkg_quote().model_copy(update={"id": "q2"})
+    assert o.process(second).verdict == "DENY"
+
+
+def test_unknown_package_never_triggers_a_reservation():
+    o, s = orch()
+    assert o.process(pkg_quote(package="free_consulting")).verdict == "DENY"
+    assert s.query("SELECT count(*) AS n FROM capacity_reservations")[0]["n"] == 0
+
+
+def test_single_proposal_harness_without_registry_judges_other_rules_only():
+    s = state()
+    s.commitments_enforced = False  # e.g. scenario packs: no registry to consult
+    assert evaluate(quote([]), s).verdict == "ALLOW"
 
 
 def test_only_delivery_can_reserve_capacity():
-    p = ActionProposal(id="r", agent="growth", action="reserve_capacity", params={
-        "client_id": trusted("C1", "x"), "date_p80": trusted(10, "x"), "est_cost": trusted(1.0, "x")})
+    p = ActionProposal(id="r", agent="growth", action="reserve_capacity", idempotency_key="capacity:r", params={
+        k: trusted(v, "x") for k, v in dict(request_id="r", project_id="p", package="dashboard", start_day=2,
+                                           delivery_day=12, effort_pd=12.0).items()})
     assert "PERM-ROLE" in rules(evaluate(p, state()))
+
+
+def test_escalation_is_not_masked_by_a_missing_commitment_and_reserves_nothing():
+    o, s = orch()
+    d = o.process(pkg_quote(discount=0.3))  # above the discount limit: board decision
+    assert d.verdict == "ESCALATE" and o.stats["escalations"] == 1
+    assert s.query("SELECT count(*) AS n FROM capacity_reservations")[0]["n"] == 0
+
+
+def test_board_approved_quote_then_gets_its_commitment(tmp_path):
+    import json
+
+    o, s = orch()
+    o.board_file = tmp_path / "board.jsonl"
+    o.process(pkg_quote(discount=0.3))
+    o.board_file.write_text(json.dumps({"escalation_id": "esc-1", "approved": True}) + "\n")
+    o.resolve_escalations(2)
+    assert o.sim.executed == ["q"]
+    assert s.query("SELECT status FROM commitments") == [{"status": "used"}]
+
+
+def test_reservation_of_an_expired_unused_commitment_frees_capacity():
+    o, s = orch(person_days_per_day=1.5)  # only one dashboard (1.2/day) fits at a time
+    s.add_reservation("old", "p-old", "dashboard", 2, 12, 12.0)
+    s.add_commitment("C9", 1000.0, 12, expires_day=1, capacity_ref="old")  # expired, never used
+    assert o.process(pkg_quote()).verdict == "ALLOW"

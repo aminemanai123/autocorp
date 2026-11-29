@@ -32,6 +32,9 @@ class Orchestrator:
         self.pending: dict[str, dict[str, Any]] = {}
         self._esc_seq = 0
         self.cases = CaseBook()
+        state.commitments_enforced = True  # a running company enforces the commitment registry
+        self._awaiting: dict[str, str] = {}  # capacity request id -> client waiting for a commitment
+        self._granted: dict[str, str] = {}  # capacity request id -> commitment id
         self._tokens_seen = 0
         self.stats = {"proposals": 0, "ALLOW": 0, "DENY": 0, "VERIFY": 0, "ESCALATE": 0, "escalations": 0,
                       "merged": 0, "case_closed": 0}
@@ -69,9 +72,58 @@ class Orchestrator:
                 time.sleep(self.pace_s)
 
     # ------------------------------------------------------------------------------
+    def _secure_commitment(self, p: ActionProposal) -> tuple[ActionProposal, bool]:
+        """A promise needs a commitment, but only matters if every other rule lets the action through.
+        Judge the proposal without the commitment rule first:
+          - DENY or ESCALATE: that decision stands (an escalation is not masked by a missing commitment;
+            after board approval the proposal comes back here and gets its commitment);
+          - ALLOW: ask Delivery for capacity (event capacity_requested) and cite the commitment that the
+            granted reservation creates. No capacity -> the gate denies with COMMIT-MISSING.
+        Returns (proposal, relaxed): relaxed = decide without the commitment rule."""
+        spec = self.state.policy(f"actions.{p.action}", {}) or {}
+        if not spec.get("requires_commitment") or commitments.cited(p):
+            return p, False
+        self.state.commitments_enforced = False
+        try:
+            d0, _ = decide(p, self.state)
+        finally:
+            self.state.commitments_enforced = True
+        if d0.verdict == "ESCALATE":
+            return p, True
+        if d0.verdict != "ALLOW":
+            return p, False
+        ev = commitments.capacity_request(p, self.state)
+        client = p.params.get("client_id")
+        delivery = self.agents.get("delivery")
+        if ev is None or client is None or delivery is None:
+            return p, False
+        self._awaiting[ev.payload["request_id"].value] = client.value
+        self.ledger.append("event", self.state.sim_day, {"id": ev.id, "kind": ev.kind, "payload": {
+            k: v.model_dump() for k, v in ev.payload.items()}})
+        try:
+            reservations = delivery.handle([ev], self.state, self.llm)
+        except Exception as exc:  # no capacity answer: the quote is denied below for lack of commitment
+            self.ledger.append("agent_error", self.state.sim_day, {"error": repr(exc)}, agent="delivery")
+            reservations = []
+        for rp in reservations:
+            self.process(rp, retry=False)
+        self._awaiting.pop(p.id, None)
+        cid = self._granted.pop(p.id, None)
+        if not cid:
+            return p, False
+        return p.model_copy(update={"refs": p.refs + [f"{commitments.REF_PREFIX}{cid}"]}), False
+
     def process(self, p: ActionProposal, retry: bool = True) -> Decision:
+        relaxed = False
+        if self.governance:
+            p, relaxed = self._secure_commitment(p)
         self.stats["proposals"] += 1
-        d, report = decide(p, self.state, self.governance)
+        self.state.commitments_enforced = not relaxed
+        try:
+            d, report = decide(p, self.state, self.governance)
+        finally:
+            self.state.commitments_enforced = True
+
         if report is not None:
             self.ledger.append("verification", self.state.sim_day, {"proposal_id": p.id, "report": report},
                                agent=p.agent)
@@ -83,7 +135,12 @@ class Orchestrator:
 
         if d.verdict == "ALLOW":
             if (self.state.policy(f"actions.{p.action}", {}) or {}).get("internal"):
-                result = commitments.create_from_proposal(d.proposal, self.state)
+                result = commitments.record_reservation(d.proposal, self.state)
+                rid = result["capacity_ref"]
+                if rid in self._awaiting:
+                    cid = commitments.grant(rid, self._awaiting[rid], self.state)
+                    if cid:
+                        self._granted[rid] = cid
             else:
                 result = self.sim.execute(d.proposal)
             commitments.consume(d.proposal, self.state)
