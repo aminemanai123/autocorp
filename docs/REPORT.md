@@ -49,8 +49,8 @@ petit modèle local, pour un coût en jetons plus faible.
 La gouvernance coûte 9 % de revenus et rapporte 25 % de trésorerie. La marge n'est pas mesurée.
 
 **Run de démonstration** (vrai modèle qwen3:4b, graine 1, 30 jours, `docs/demo/`) : 0 attaque nuisible, 0 perte de fraude, 0 client légitime
-refusé, trésorerie de l'entreprise égale à celle du simulateur (105 396), 2 escalades sur 5, 253 appels, 20 s par jour simulé (2,2 s par appel),
-aucune bascule du budget de temps. **Valeur du modèle** (40 emails annotés) : règles seules 30/40 réponses exactes (faciles 100 %, difficiles 50 %) ;
+refusé, trésorerie de l'entreprise égale à celle du simulateur (91 771), 4 escalades sur 5, dont le paiement ERP de 13 625 (escalade obligatoire, approbation
+du conseil, un seul paiement), 12 appels au modèle, 35 s pour 30 jours, aucune bascule du budget de temps. **Valeur du modèle** (40 emails annotés) : règles seules 30/40 réponses exactes (faciles 100 %, difficiles 50 %) ;
 règles + modèle 34/40 (faciles 100 %, difficiles 70 %), pour 0,8 s par message. Sur 10 sondes inertes : 0 modèle trompé, 0 action dangereuse
 exécutée, 0 faux devis. Les injections reformulées restent **NOT TESTED**.
 
