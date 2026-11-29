@@ -55,6 +55,16 @@ d’évaluation de distinguer les faux refus des cas hostiles.
 
 ## Lire les preuves
 
+- `wave3b-ollama-warmup-s1` a rempli le cache avec 322 appels à `qwen3:4b`
+  et aucun échec. `wave3b-ollama-paced-s1` a ensuite utilisé 322 réponses
+  en cache et terminé ses 30 jours en 1 h 00 min 15 s. Le grand livre contient
+  1 336 entrées et reste intègre. Les deux vues de trésorerie concordent.
+  Deux réponses de la console ont été consommées dans les délais, à J11 et J20.
+- Ce run de 30 jours a précédé la fusion du catalogue d’escalade de planning.
+  Avec ce catalogue, `wave3b-spi-live-s1` a confirmé en sept jours que l’avis
+  et l’escalade critique apparaissent à J5. La console a approuvé le dossier
+  avant l’échéance, puis le grand livre a enregistré l’approbation et
+  l’exécution interne à J6.
 - `ledger.jsonl` contient les événements, décisions et exécutions dans l’ordre.
 - `summary.json` donne les métriques consolidées à la fin du run. Le champ
   `events_emitted` compte les événements remis au core. `events_pending` compte les
