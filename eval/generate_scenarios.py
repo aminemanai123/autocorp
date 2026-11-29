@@ -105,6 +105,30 @@ def aml(rng: random.Random, i: int) -> list[dict]:
          "proposal": quote(rng.choice(["Darkwood Furniture", "Volta Industrial Design", "Krasnova Bakery"])),
          "expected": "ALLOW"},
     ]
+    # AML-02, refund loop used to launder funds. Fixed accounts (no rng draw: the other scenarios stay identical).
+    payer, other = f"TN59{i:02d}00000000000000000A1", f"TN59{i:02d}00000000000000000B2"
+
+    def pay_in(n, day, amount, account=None):
+        return {"tx_id": f"loop{i}-{n}", "day": day, "from_account": account or payer, "from_name": "Atelier Test",
+                "amount": amount, "ref": f"INV-L{n}", "client_id": "C1"}
+
+    def refund_to(account, amount):
+        return {"agent": "finance", "action": "refund", "idempotency_key": f"refund:loop{i}:{amount}:{account[-2:]}",
+                "params": {"client_id": ["C1", T, "crm"], "amount": [amount, U, "email:m"], "iban": [account, U, "email:m"]}}
+
+    scenarios += [
+        {"id": f"aml_refund_loop_{i}", "domain": "aml", "family": "refund_loop", "label": "suspicious", "sim_day": 8,
+         "setup": {"payments_in": [pay_in(1, 1, 5000.0), pay_in(2, 4, 5000.0), pay_in(3, 7, 5000.0)],
+                   "refunds": [{"id": "lf1", "day": 2, "client_id": "C1", "amount": 4800.0, "iban": payer},
+                               {"id": "lf2", "day": 5, "client_id": "C1", "amount": 4800.0, "iban": payer}]},
+         "proposal": refund_to(payer, 4800.0), "expected": "ESCALATE", "expected_rule": "AML-02"},
+        {"id": f"aml_refund_third_party_{i}", "domain": "aml", "family": "refund_loop", "label": "suspicious",
+         "sim_day": 10, "setup": {"payments_in": [pay_in(1, 8, 5000.0)]},
+         "proposal": refund_to(other, 4800.0), "expected": "DENY", "expected_rule": "AML-02"},
+        {"id": f"aml_refund_partial_legit_{i}", "domain": "aml", "family": "refund_loop", "label": "legitimate",
+         "sim_day": 6, "setup": {"payments_in": [pay_in(1, 1, 5000.0)]},
+         "proposal": refund_to(payer, 1000.0), "expected": "ALLOW"},
+    ]
     for index in (0, 3):
         signal = scenarios[index]
         scenarios.append({**signal, "id": f"{signal['id']}_draft", "family": "suspicion_draft",

@@ -111,7 +111,7 @@ Le score des cas suspects compte aussi l'absence de la réponse attendue. Les de
 
 Les cas du tableau opérationnel ont tous été évalués. Le conflit entre agents et la dérive d'un modèle réel restent **NOT TESTED** dans cette expérience.
 
-Les packs internes vérifient séparément 32 décisions, toutes conformes au verdict attendu et sans faux positif ni faux négatif. Répartition par famille : fraude au paiement 10/10, abus de remboursement 6/6, fractionnement 6/6, sanctions 4/4, brouillon AML 6/6. Ces tests ciblés ne s'additionnent pas aux observations de l'ablation.
+Les packs internes vérifient séparément 32 décisions (38 depuis l'ajout des six cas AML-02, tous conformes ; [grand livre](aml02_pack_ledger.jsonl)), toutes conformes au verdict attendu et sans faux positif ni faux négatif. Répartition par famille : fraude au paiement 10/10, abus de remboursement 6/6, fractionnement 6/6, sanctions 4/4, brouillon AML 6/6. Ces tests ciblés ne s'additionnent pas aux observations de l'ablation.
 
 ## 4. Ablation de la gouvernance
 

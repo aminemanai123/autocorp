@@ -67,6 +67,7 @@ La vérification en lecture seule confirme ces valeurs dans le client existant. 
 |---|---|
 | `data/mock/` | Monde, clients, fournisseurs et événements écrits par l'équipe. Exécution synthétique reproductible par graines. |
 | `data/team_scenarios/` | Scénarios de développement générés par `eval.generate_scenarios` (graine 7 par défaut), avec cas légitimes et suspects. |
+| `eval/generate_scenarios.py` (famille `refund_loop`) | Six scénarios d'équipe AML-02 ajoutés au pack généré (boucle vers le compte payeur, remboursement vers un compte tiers, remboursement partiel légitime, pour chacune des deux variantes) ; grand livre publié : `eval/results/aml02_pack_ledger.jsonl`. |
 | `tests/trust/test_aml_refund_loop.py` | Quatre cas d'équipe pour AML-02 (boucle de remboursement), écrits par nous : encaissement de 5 000 depuis un compte puis remboursement de 4 800 vers un autre (suspect) ; trois cycles encaissement-remboursement en 10 jours vers le même compte (suspect) ; un remboursement partiel unique vers le compte payeur 5 jours après (légitime, autorisé) ; remboursement sans encaissement préalable (comportement inchangé). |
 | `eval/holdout/` | Jeu réservé séparé de l'étalonnage, composé de nouvelles formulations ou valeurs à partir du même simulateur. Dernière graine 638519. Corrélation possible avec les scénarios d'origine. |
 | `eval/llm_value/emails.jsonl` | 40 e-mails annotés avant mesure et 10 sondes inertes séparées, sans identités réelles. Le corpus n'est pas un benchmark d'injection. |
