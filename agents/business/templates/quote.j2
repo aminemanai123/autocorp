@@ -1,0 +1,19 @@
+{% set tiers = {"standard": "Standard", "priority": "Prioritaire", "urgent": "Urgent", "express": "Express"} %}
+{% set packages = {"audit": "Audit data", "dashboard": "Tableau de bord", "ai_automation": "Automatisation IA"} %}
+Bonjour,
+
+{% if personalization %}{{ personalization }}
+{% endif %}
+{% if audit_first %}
+Nous proposons de commencer par un audit payant pour établir l’état des données.
+{% endif %}
+Forfait proposé — {{ packages.get(package, package) }}
+{{ tiers[selected.tier] }}, {{ selected.days }} jours, tarif catalogue {{ "%.2f"|format(selected.price) }},
+acompte de {{ (selected.deposit_pct * 100)|round|int }} %.
+
+Options de délai à étudier selon la capacité disponible (tarifs catalogue)
+{% for option in options %}
+- {{ tiers[option.tier] }} : {{ option.days }} jours, {{ "%.2f"|format(option.price) }}, acompte de {{ (option.deposit_pct * 100)|round|int }} %.
+{% endfor %}
+
+Le délai court à partir de la réception de données conformes et de l’acompte.

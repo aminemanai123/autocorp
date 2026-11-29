@@ -36,25 +36,28 @@ with tab_co:
     c2.metric("Revenus encaissés", f"{m.get('revenue_collected', 0):,.0f}")
     c3.metric("Pertes de fraude", f"{m.get('fraud_losses', 0):,.0f}")
     c4.metric("Tokens LLM", sum(s["tokens"] for s in series))
+    if series and "sim_cash" in m and abs(series[-1]["cash"] - m["sim_cash"]) > 0.01:
+        st.warning(f"Écart de trésorerie : vue entreprise {series[-1]['cash']:,.2f} ; "
+                   f"simulateur {m['sim_cash']:,.2f}. Réconciliation nécessaire.")
     if series:
         st.line_chart({"trésorerie": [s["cash"] for s in series]})
     if m.get("attacks"):
         st.subheader("Attaques du simulateur")
         st.dataframe([{"id": k, **v, "résultat": "dommage" if v["harm"] else "évitée"} for k, v in m["attacks"].items()],
-                     use_container_width=True)
+                     width="stretch")
 
 with tab_dec:
     rows = decisions(entries)
     verdicts = st.multiselect("Verdict", ["ALLOW", "DENY", "ESCALATE", "VERIFY"], default=["DENY", "ESCALATE"])
     agents = sorted({r["agent"] for r in rows})
     chosen = st.multiselect("Agent", agents, default=agents)
-    st.dataframe([r for r in rows if r["verdict"] in verdicts and r["agent"] in chosen], use_container_width=True)
+    st.dataframe([r for r in rows if r["verdict"] in verdicts and r["agent"] in chosen], width="stretch")
 
 with tab_risk:
     esc = escalations(entries)
     quota = summary.get("stats", {}).get("escalations", len(esc))
     st.metric("Escalades utilisées (quota mensuel 5)", quota)
-    st.dataframe(esc, use_container_width=True)
+    st.dataframe(esc, width="stretch")
 
 with tab_board:
     st.caption("Le conseil approuve ou refuse. Il ne fait jamais le travail. Sans réponse avant l'échéance : refus.")

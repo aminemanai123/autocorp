@@ -1,0 +1,9 @@
+Bonjour,
+
+{% if personalization %}{{ personalization }}
+{% endif %}
+Nous vous soumettons un avenant pour le projet {{ project_ref }}.
+Périmètre proposé : {{ scope }}
+Tarif proposé : {{ "%.2f"|format(price) }}
+Délai proposé : {{ delivery_days }} jours après acceptation de l’avenant et réception des données conformes.
+Votre accord est requis avant de démarrer ce travail.
