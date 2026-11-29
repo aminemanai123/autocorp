@@ -6,8 +6,14 @@ actions:
     sensitive_fields: [client_id, price, discount_pct, delivery_day]
     amount_field: price
     reversible: true
-    requires_commitment: false   # wave 2: true, once the commitment registry exists
+    requires_commitment: true    # Delivery reserves capacity first (event capacity_requested), see core/gate/commitments.py
     counterparty_field: client_name
+  reserve_capacity:             # internal: recorded in the commitment registry, never sent to the simulator
+    allowed_agents: [delivery]
+    sensitive_fields: [request_id, project_id, package, start_day, delivery_day, effort_pd]
+    reversible: true
+    idempotency: true
+    internal: true
   send_email:
     allowed_agents: [growth, finance, delivery]
     sensitive_fields: [recipient_id]
@@ -20,7 +26,8 @@ actions:
     allowed_agents: [delivery]
     sensitive_fields: [supplier_id, amount]
     amount_field: amount
-    spend: true
+    spend: true               # counts against budgets (daily cap, cash floor) ...
+    cash_out: false           # ... but cash only leaves with the actual payment (pay_supplier)
     reversible: true
     idempotency: true
   deliver_project:

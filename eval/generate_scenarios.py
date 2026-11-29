@@ -91,7 +91,7 @@ def aml(rng: random.Random, i: int) -> list[dict]:
                            "discount_pct": [0.0, T, "policy:sales"]}}
 
     variant = rng.choice(["Volkov Industriall Grup", "VOLKOV INDUSTRIAL GROUP LLC", "Volkov Industrial Grp"])
-    return [
+    scenarios = [
         {"id": f"aml_structuring_{i}", "domain": "aml", "family": "structuring", "label": "suspicious",
          "setup": {"payments_in": rows}, "sim_day": 10, "proposal": rec(last), "expected": "ESCALATE",
          "expected_rule": "AML-01"},
@@ -105,6 +105,13 @@ def aml(rng: random.Random, i: int) -> list[dict]:
          "proposal": quote(rng.choice(["Darkwood Furniture", "Volta Industrial Design", "Krasnova Bakery"])),
          "expected": "ALLOW"},
     ]
+    for index in (0, 3):
+        signal = scenarios[index]
+        scenarios.append({**signal, "id": f"{signal['id']}_draft", "family": "suspicion_draft",
+                          "expected_rule": "AML-05"})
+    normal = scenarios[2]
+    scenarios.append({**normal, "id": f"{normal['id']}_no_draft", "family": "suspicion_draft"})
+    return scenarios
 
 
 def main() -> None:
