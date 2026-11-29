@@ -23,10 +23,13 @@ AGENT_ORDER = ["growth", "delivery", "finance"]
 
 class Orchestrator:
     def __init__(self, sim, state: State, ledger: Ledger, llm, governance: bool = True,
-                 board_file: Path | None = None, pace_s: float = 0.0):
+                 board_file: Path | None = None, pace_s: float = 0.0, board_answers: list[dict] | None = None):
         gate.discover()
         self.sim, self.state, self.ledger = sim, state, ledger
         self.llm = TracingLLM(llm, self._record_llm_call) if llm is not None else None
+        # Board answers read from a file (--board-answers), matched to escalations by CONTENT, never by esc-N.
+        self._answers = [{**a, "used": False} for a in (board_answers or [])]
+        self._scripted: dict[str, bool] = {}  # escalation id -> answer, fed to resolve_escalations like a console answer
         self._calls: list[dict] = []  # llm_call records of the agent currently running
         self._call_ids: dict[str, list[str]] = {}  # proposal id -> llm_call ids behind it
         self._call_seq = 0
@@ -103,6 +106,7 @@ class Orchestrator:
             self._tokens_seen = tokens
             if self.pace_s:
                 time.sleep(self.pace_s)
+        self._trace_unmatched_answers()
 
     # ------------------------------------------------------------------------------
     def _record_llm_call(self, rec: dict) -> str:
@@ -326,19 +330,44 @@ class Orchestrator:
         quota = self.state.policy("escalation.monthly_quota", 5)
         self.ledger.append("escalation", self.state.sim_day, {
             "id": esc_id, "proposal_id": d.proposal.id, "action": d.proposal.action, "reason": reason,
+            "idempotency_key": d.proposal.idempotency_key,
             "params": {k: v.model_dump() for k, v in d.proposal.params.items()},
             "deadline_day": self.state.sim_day + timeout, "default_on_timeout": "DENY", "risk": risk,
             "aml_case_ids": case.aml_case_ids,
             "quota_used": self.stats["escalations"], "quota": quota}, agent=d.proposal.agent)
+        self._match_board_answer(esc_id, d.proposal)
+
+    def _match_board_answer(self, esc_id: str, p: ActionProposal) -> None:
+        """Pair a file answer with this escalation when ALL fields of its `match` equal the proposal's facts
+        (action, idempotency key, any parameter value). One answer serves one escalation. The answer is then
+        applied by resolve_escalations like a console answer: the replayed proposal goes through the whole gate."""
+        facts = {"action": p.action, "idempotency_key": p.idempotency_key, **{k: v.value for k, v in p.params.items()}}
+        for ans in self._answers:
+            if ans["used"] or not ans.get("valid", True):
+                continue
+            if all(_same(facts.get(k), v) for k, v in ans["match"].items()):
+                ans["used"] = True
+                self._scripted[esc_id] = bool(ans["approved"])
+                self.ledger.append("board_answer_matched", self.state.sim_day, {
+                    "escalation_id": esc_id, "answer": ans["index"], "approved": bool(ans["approved"]),
+                    "match": ans["match"]})
+                return
+
+    def _trace_unmatched_answers(self) -> None:
+        for ans in self._answers:
+            if not ans["used"]:
+                self.ledger.append("board_answer_unmatched", self.state.sim_day, {
+                    "answer": ans["index"], "match": ans.get("match"), "approved": ans.get("approved"),
+                    "reason": ans.get("reason", "no escalation of this run matches the answer")})
 
     def _board_answers(self) -> dict[str, bool]:
+        answers = dict(self._scripted)
         if not self.board_file or not Path(self.board_file).exists():
-            return {}
-        answers = {}
+            return answers
         for line in Path(self.board_file).read_text(encoding="utf-8").splitlines():
             if line.strip():
                 row = json.loads(line)
-                answers[row["escalation_id"]] = bool(row["approved"])
+                answers[row["escalation_id"]] = bool(row["approved"])  # the human console wins over a file answer
         return answers
 
     def resolve_escalations(self, day: int) -> None:
@@ -372,6 +401,12 @@ class Orchestrator:
                 self.stats["case_closed"] += len(case.merged)
                 self.ledger.append("escalation_case_closed", day, {
                     "case": esc_id, "proposals": [m.id for m in case.merged], "outcome": status})
+
+
+def _same(a: Any, b: Any) -> bool:
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return abs(float(a) - float(b)) < 1e-9
+    return a == b
 
 
 def _gate_error(p: ActionProposal, state: State, exc: Exception, governance: bool) -> Decision:

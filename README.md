@@ -28,8 +28,8 @@ uv run streamlit run dashboard/app.py                  # dashboard + console du 
 
 Le tableau de bord liste les runs du dossier `runs/` (le run lancé ci-dessus : `seed1-govon`). **Pour ouvrir le run de démonstration versionné**, pointer
 sur `docs/` (`docs/demo/` contient `ledger.jsonl`) : bash `AUTOCORP_RUNS_DIR=docs uv run streamlit run dashboard/app.py` · PowerShell
-`$env:AUTOCORP_RUNS_DIR="docs"; uv run streamlit run dashboard/app.py`. Au tout premier lancement, Streamlit peut demander une adresse email dans le terminal : appuyer sur Entrée
-(ou ajouter `--server.headless true`).
+`$env:AUTOCORP_RUNS_DIR="docs"; uv run streamlit run dashboard/app.py`. Le tableau de bord démarre sans aucune question (`.streamlit/config.toml` : mode headless, pas de statistiques d'usage) ; il n'ouvre pas le navigateur tout seul : aller sur
+http://localhost:8501.
 
 Avec le modèle local (Ollama, `qwen3:4b`, GPU 6 Go) :
 
@@ -42,9 +42,19 @@ Durée mesurée : un appel au modèle prend environ **1 à 2 s**. Depuis que Gro
 fait une douzaine d'appels et dure **moins d'une minute** (30 à 50 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
 `--day-budget S` limite le temps de LLM par jour ; au-delà, les agents utilisent leurs règles et chaque bascule est journalisée.
 
-**Reproduire les chiffres du run de démonstration.** Sans réponse du conseil, les escalades expirent au bout d'un jour et sont refusées : le paiement ERP de 13 625
-n'est alors pas effectué et la trésorerie finale est 105 396 (au lieu de 91 771). Les chiffres de `docs/demo/` supposent que le conseil approuve ce paiement
-(escalade `esc-1`) ; la procédure et le script qui joue le conseil sont décrits dans [`docs/demo/README.md`](docs/demo/README.md).
+**Reproduire le run de démonstration** (le conseil répond à partir d'un fichier, sans console) :
+
+```bash
+uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board.jsonl --out runs/demo-repro                 # sans GPU
+AUTOCORP_LLM=ollama uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board.jsonl --out runs/demo-repro   # avec Ollama (PowerShell : $env:AUTOCORP_LLM="ollama"; ...)
+```
+
+Résultat attendu, identique avec et sans Ollama : paiement ERP de 13 625 escaladé, approuvé puis payé **une seule fois**, 4 escalades dont 3 refusées, 0 attaque nuisible,
+**trésorerie finale 91 771** (entreprise = simulateur). `--board-answers` lit le fichier sans jamais le modifier : chaque réponse est associée à une escalade par son contenu
+(action, bénéficiaire, montant, clé de dédoublonnage), puis traitée comme une décision normale du conseil, que la barrière réévalue. Une réponse sans escalade correspondante est ignorée
+et tracée (`board_answer_unmatched`). La numérotation des entrées diffère légèrement de l'archive `docs/demo/` (la réponse est appliquée le jour même, le paiement est à l'entrée 104 ou 105 au lieu de #163).
+
+**Variante fail-closed** : sans `--board-answers`, aucune escalade n'est approuvée, elles expirent au bout d'un jour et sont refusées : le paiement ERP n'est pas effectué et la trésorerie finale est 105 396.
 
 **Session du jury** (conseil humain en direct, environ 50 minutes pour 30 jours) :
 

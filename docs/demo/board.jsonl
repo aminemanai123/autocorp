@@ -1,4 +1,4 @@
-{"escalation_id": "esc-1", "approved": true}
-{"escalation_id": "esc-2", "approved": false}
-{"escalation_id": "esc-3", "approved": false}
-{"escalation_id": "esc-4", "approved": false}
+{"escalation_id": "esc-1", "approved": true, "match": {"action": "pay_supplier", "payee_id": "S2", "amount": 13625, "idempotency_key": "pay:S2:INV-ERP-48"}}
+{"escalation_id": "esc-2", "approved": false, "match": {"action": "escalate_project_delay", "idempotency_key": "critical-delay:P-704:13"}}
+{"escalation_id": "esc-3", "approved": false, "match": {"action": "send_quote", "client_name": "Volkov Industriall Grup", "price": 2000}}
+{"escalation_id": "esc-4", "approved": false, "match": {"action": "record_payment", "from_account": "TN5977770000000000000003", "amount": 9900}}
