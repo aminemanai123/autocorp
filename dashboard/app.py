@@ -11,7 +11,20 @@ from pathlib import Path
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dashboard.data import cash_series, decisions, escalations, list_runs, load_run, write_board_decision  # noqa: E402
+from dashboard.data import (  # noqa: E402
+    aml_cases,
+    cash_series,
+    decisions,
+    escalations,
+    list_runs,
+    load_run,
+    risk_escalations,
+    write_board_decision,
+)
+
+BOARD_STATUS = {
+    "pending": "En attente", "approved": "Approuvé", "denied": "Refusé", "timeout_denied": "Refusé à l’échéance",
+}
 
 st.set_page_config(page_title="AutoCorp Data Studio", layout="wide")
 runs = list_runs()
@@ -23,6 +36,9 @@ if st.sidebar.button("Rafraîchir"):
     st.rerun()
 run = load_run(run_dir)
 entries, summary = run["entries"], run["summary"]
+esc = escalations(entries)
+cases = aml_cases(entries)
+aml_case_ids = {case["id"] for case in cases}
 st.sidebar.write("Chaîne du grand livre :", "✅ intègre" if run["chain_ok"] else f"❌ rompue à {run['broken_at']}")
 
 tab_co, tab_dec, tab_risk, tab_board = st.tabs(["Entreprise", "Fil des décisions", "Risques & escalades",
@@ -54,17 +70,33 @@ with tab_dec:
     st.dataframe([r for r in rows if r["verdict"] in verdicts and r["agent"] in chosen], width="stretch")
 
 with tab_risk:
-    esc = escalations(entries)
     quota = summary.get("stats", {}).get("escalations", len(esc))
     st.metric("Escalades utilisées (quota mensuel 5)", quota)
-    st.dataframe(esc, width="stretch")
+    st.dataframe(risk_escalations(esc, aml_case_ids), width="stretch")
 
 with tab_board:
     st.caption("Le conseil approuve ou refuse. Il ne fait jamais le travail. Sans réponse avant l'échéance : refus.")
-    for e in [x for x in escalations(entries) if x["status"] == "pending"]:
+    st.subheader("Dossiers AML")
+    st.caption("Vue du conseil simulé. Le statut provient de la réponse du conseil inscrite au grand livre.")
+    if not cases:
+        st.info("Aucun dossier AML enregistré dans ce run.")
+    for case in cases:
+        status = BOARD_STATUS.get(case["status"], case["status"])
+        with st.expander(f"{case['id']} · {status}"):
+            st.text(f"Client : {case['client'] if case['client'] is not None else 'non identifié'}")
+            st.text(f"Règles : {case['rules']}")
+            if case["draft"]:
+                st.text("Brouillon de déclaration")
+                st.text(case["draft"])
+            else:
+                st.caption("Aucun brouillon journalisé.")
+    for e in [x for x in esc if x["status"] == "pending"]:
         with st.container(border=True):
             st.write(f"**{e['id']}** · jour {e['day']} · {e['agent']} → `{e['action']}` · échéance J{e['deadline']}")
-            st.write(e["reason"])
+            if e["id"] in aml_case_ids:
+                st.caption("Consultez les preuves dans Dossiers AML.")
+            else:
+                st.text(e["reason"])
             st.json(e["params"])
             a, b = st.columns(2)
             if a.button("Approuver", key=f"ok-{e['id']}"):

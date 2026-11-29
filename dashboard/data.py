@@ -36,12 +36,13 @@ def decisions(entries: list[dict]) -> list[dict]:
             continue
         p = e["payload"]
         fired = [c for c in p["checks"] if c["verdict"] != "PASS"]
+        aml = any(_is_aml(c) for c in fired)
         rows.append({
             "seq": e["seq"], "day": e["sim_day"], "agent": e["agent"], "action": p["action"], "verdict": p["verdict"],
             "rules": ", ".join(c["rule_id"] or c["check"] for c in fired),
-            "evidence": " | ".join(c["evidence"] for c in fired)[:300],
+            "evidence": "Détails réservés au conseil" if aml else " | ".join(c["evidence"] for c in fired)[:300],
             "untrusted": ", ".join(k for k, v in p["params"].items() if v["trust"] != "TRUSTED"),
-            "justification": p.get("justification", ""), "policy": p["policy_hash"],
+            "justification": "" if aml else p.get("justification", ""), "policy": p["policy_hash"],
         })
     return rows
 
@@ -53,6 +54,44 @@ def escalations(entries: list[dict]) -> list[dict]:
              "status": resolved.get(e["payload"]["id"], "pending"),
              "params": {k: v["value"] for k, v in e["payload"]["params"].items()}}
             for e in entries if e["type"] == "escalation"]
+
+
+def _is_aml(check: dict) -> bool:
+    return (check.get("rule_id") or "").startswith("AML-")
+
+
+def aml_cases(entries: list[dict]) -> list[dict]:
+    """Project only AML cases that actually opened in the ledger, and their board status."""
+    pending_decisions = {}
+    cases = {}
+    for entry in entries:
+        p = entry["payload"]
+        if entry["type"] == "decision":
+            pending_decisions[p["proposal_id"]] = p
+        elif entry["type"] == "escalation":
+            decision = pending_decisions.get(p["proposal_id"], {})
+            signals = [c for c in decision.get("checks", []) if c["verdict"] == "ESCALATE" and _is_aml(c)]
+            if not signals:
+                continue
+            client = p["params"].get("client_id", {})
+            cases[p["id"]] = {
+                "id": p["id"],
+                "client": client.get("value") if client.get("trust") == "TRUSTED" else None,
+                "rules": ", ".join(c["rule_id"] for c in signals),
+                "draft": next((c["evidence"] for c in signals if c["rule_id"] == "AML-05"), None),
+                "status": "pending",
+            }
+        elif entry["type"] == "board_resolution" and p["escalation_id"] in cases:
+            cases[p["escalation_id"]]["status"] = p["status"]
+    return list(cases.values())
+
+
+def risk_escalations(escalation_rows: list[dict], aml_case_ids: set[str]) -> list[dict]:
+    return [
+        {**{k: v for k, v in row.items() if k != "params"}, "reason": "Détails réservés au conseil"}
+        if row["id"] in aml_case_ids else row
+        for row in escalation_rows
+    ]
 
 
 def write_board_decision(run_dir: str | Path, escalation_id: str, approved: bool) -> None:
