@@ -30,3 +30,5 @@ uv run ruff check . && uv run pytest -q
 ```
 
 Ajoute un test positif ET un cas négatif (cas légitime qui doit passer) pour chaque règle.
+
+**Piège des tests de contrôles.** Un test qui enregistre un contrôle (`@register_check`) puis restaure `CHECKS` doit appeler `core.gate.discover()` AVANT de sauvegarder le registre. Sinon la sauvegarde est faite avant l'import des contrôles de `agents/niche/`, et la restauration les efface pour tous les tests suivants (faux échecs FRD-/AML- selon l'ordre d'exécution). Exemple : `tests/core/test_rewrite.py`.
