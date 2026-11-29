@@ -1,6 +1,8 @@
 """Delivery agent: starts accepted projects, orders subcontracting when the package needs it, delivers."""
 from __future__ import annotations
 
+import math
+
 from contracts import LLM, ActionProposal, CompanyState, Event, trusted
 from contracts.registry import register_agent
 
@@ -16,10 +18,34 @@ class Delivery:
     def __init__(self) -> None:
         self.ids = Ids("delivery")
 
+    def _reserve_capacity(self, ev: Event, state: CompanyState) -> ActionProposal | None:
+        fields = ("request_id", "project_id", "package", "start_day", "delivery_day")
+        if any(key not in ev.payload or ev.payload[key].trust != "TRUSTED" for key in fields):
+            return None
+        params = {key: ev.payload[key] for key in fields}
+        request_id, project_id, package, start, end = (params[key].value for key in fields)
+        if not all(isinstance(value, str) and value for value in (request_id, project_id, package)):
+            return None
+        if type(start) is not int or type(end) is not int or not state.sim_day <= start < end:
+            return None
+        effort = state.policy(f"sales.catalog.{package}.effort_pd")
+        if type(effort) not in (int, float) or not math.isfinite(effort) or effort <= 0:
+            return None
+        key = f"capacity:{request_id}"
+        if state.query("SELECT 1 FROM executed_keys WHERE key=?", [key]):
+            return None
+        params["effort_pd"] = trusted(effort, f"policy:sales.catalog.{package}.effort_pd")
+        return ActionProposal(id=self.ids.next(state.sim_day), agent=self.name, action="reserve_capacity",
+                              params=params, idempotency_key=key, justification="capacity requested for commitment")
+
     def handle(self, events: list[Event], state: CompanyState, llm: LLM) -> list[ActionProposal]:
         out = []
         for ev in events:
-            if ev.kind == "quote_accepted":
+            if ev.kind == "capacity_requested":
+                reservation = self._reserve_capacity(ev, state)
+                if reservation is not None:
+                    out.append(reservation)
+            elif ev.kind == "quote_accepted":
                 qid = val(ev, "quote_id")
                 package = val(ev, "package")
                 delivery_day = val(ev, "delivery_day") or state.sim_day + 10

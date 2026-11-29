@@ -8,6 +8,7 @@ from core.state import State
 def email(body, client="C1"):
     return Event(id="ev1", sim_day=2, kind="email", payload={
         "client_id": trusted(client, "crm"), "client_name": trusted("Medina Retail", "crm"),
+        "client_data_status": trusted("known", "crm:feasibility"),
         "subject": untrusted("Devis", "email:m1"), "body": untrusted(body, "email:m1")})
 
 
