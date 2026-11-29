@@ -6,7 +6,7 @@ Journal, résumé et réponses du conseil d'un run de 30 jours avec le **vrai mo
 | | |
 |---|---|
 | Date | 29 novembre 2026 |
-| Code | commit `6f652d4` (branche `main`, 199 tests verts : traces des agents de B et correctif de la capture d'identifiant d'appel, PR #20, inclus) |
+| Code | commit `6f652d4` (branche `main`, tests verts : traces des agents de B et correctif de la capture d'identifiant d'appel, PR #20, inclus) |
 | Graine | 1, simulateur factice, gouvernance activée, **sans `--pace`**, cache LLM vide |
 | Modèle | qwen3:4b (Q4_K_M, digest `sha256:359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`), Ollama 0.40.19, GPU |
 | Commande | équivalente à `uv run python -m core.run --days 30 --seed 1 --llm ollama --day-budget 120 --out runs/demo`, lancée par un script qui joue aussi le conseil (`--out runs/demo-final`) |

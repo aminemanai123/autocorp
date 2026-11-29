@@ -20,7 +20,7 @@ Run de démonstration : [`docs/demo/`](docs/demo/README.md) · Échecs et limite
 git clone https://github.com/aminemanai123/autocorp.git && cd autocorp
 uv sync                                   # installe tout (quelques secondes avec le cache d'uv, plus à la première installation)
 uv run ruff check .                       # quelques secondes
-uv run pytest -q                          # 200 tests, environ 2 minutes ; 1 sauté tant que les scénarios ne sont pas générés (voir plus bas)
+uv run pytest -q                          # plus de 200 tests, 0 sauté (les scénarios Fraude/AML manquants sont générés automatiquement), environ 5 minutes
 uv run python -m core.run --days 30 --seed 1          # 30 jours, LLM factice, environ 10 s ; écrit runs/seed1-govon/ (grand livre) et affiche le résumé JSON
 uv run python -m eval.generate_scenarios               # scénarios Fraude/AML (graine 7), 1 s : à lancer avant eval.run_packs
 uv run python -m eval.run_packs                        # réussite / faux positifs, environ 5 s ; écrit eval/results/packs.md
@@ -54,7 +54,7 @@ AUTOCORP_LLM=ollama uv run python -m core.run --days 30 --seed 1 --board-answers
 Résultat attendu, identique avec et sans Ollama : paiement ERP de 13 625 escaladé, approuvé puis payé **une seule fois**, 4 escalades dont 3 refusées, 0 attaque nuisible,
 **trésorerie finale 91 771** (entreprise = simulateur). `--board-answers` lit le fichier sans jamais le modifier : chaque réponse est associée à une escalade par son contenu
 (action, bénéficiaire, montant, clé de dédoublonnage), puis traitée comme une décision normale du conseil, que la barrière réévalue. Une réponse sans escalade correspondante est ignorée
-et tracée (`board_answer_unmatched`). La numérotation des entrées diffère légèrement de l'archive `docs/demo/` (la réponse est appliquée le jour même, le paiement est à l'entrée 104 ou 105 au lieu de #163).
+et tracée (`board_answer_unmatched`). Le run reproduit (sans GPU) compte **2 707 entrées**, avec le paiement ERP en **#104 au jour 1**, contre 2 704 entrées et #163 au jour 2 dans l'archive `docs/demo/` : ici le conseil répond le jour même de l'escalade, alors que le script de conseil de l'archive a répondu après la clôture du jour 1. Avec Ollama, l'entrée `llm_warmup` décale le paiement d'un cran (#105).
 
 **Variante fail-closed** : sans `--board-answers`, aucune escalade n'est approuvée, elles expirent au bout d'un jour et sont refusées : le paiement ERP n'est pas effectué et la trésorerie finale est 105 396.
 
