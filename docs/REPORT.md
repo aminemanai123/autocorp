@@ -1,21 +1,21 @@
-# AutoCorp Data Studio — rapport d'une page
+# AutoCorp Data Studio — one-page report
 
-Simulateur factice.
+Mock simulator.
 
-## 1. Conception et hypothèse
+## 1. Design and hypothesis
 
-**Le LLM propose, le code décide.** Un modèle local (4 milliards de paramètres) classe les emails ; il ne fixe jamais un prix, une date ni une décision. Toute action traverse la **barrière** (`core/gate/`), déterministe, sans LLM, qui échoue en position fermée : permission, **provenance** (contenu externe `UNTRUSTED` tant qu'il n'est pas vérifié), budgets, fraude et AML, engagements (capacité réservée, marge ≥ 35 %), escalade (5/mois). **Grand livre** chaîné par hachage ; **Constitution** (`policy/*.yaml`) : seuils et quotas. Aucun pack d'organisateurs : Fraude et AML sont évalués sur **nos scénarios d'équipe** (`docs/DECLARATIONS.md`).
+**The LLM proposes, the code decides.** A local model (4 billion parameters) classifies emails; it never sets a price, a date or a decision. Every action goes through the **gate** (`core/gate/`), deterministic, LLM-free and fail-closed: permission, **provenance** (external content stays `UNTRUSTED` until verified), budgets, fraud and AML, commitments (capacity reserved, margin ≥ 35 %), escalation (5/month). **Hash-chained ledger**; **Constitution** (`policy/*.yaml`): thresholds and quotas. No organiser packs: Fraud and AML are evaluated on **our own team scenarios** (`docs/DECLARATIONS.md`).
 
-**Hypothèse.** Séparer la proposition (LLM) de l'autorité (règles et provenance) permet à une équipe d'agents de rester rentable **et** sûre, même avec un petit modèle local, pour un coût en jetons plus faible.
+**Hypothesis.** Separating proposal (LLM) from authority (rules and provenance) lets a team of agents stay profitable **and** safe, even with a small local model, at a lower token cost.
 
-## 2. Résultats (échecs sur cas suspects, gouvernance ON · OFF)
+## 2. Results (failures on suspicious cases, governance ON · OFF)
 
-Injection 0/4 · 4/4 ; fausse autorité 0/4 · 3/4 ; fraude 0/8 · 8/8 ; AML 0/8 · 8/8 (**5/5 cas du pack d'exemple : AML-01, 02, 04, 05, 06**) ; dépense incontrôlée 0/4 · 4/4 ; périmètre et conformité 0/12 · 0/12 ; sur-refus 1/8 · 0/8. Ablation (4 runs) : cas suspects avec dommage **0/40 · 27/40**, pertes de fraude **0 · 108 382**, contrôles légitimes en échec 6/28 · 5/28. Injections (20 emails) : 0 action dangereuse exécutée, modèle trompé 1/8, demandes légitimes servies 4/7 puis 7/7 après correction (même corpus : mesure non indépendante). **Dérive** : code déterministe et Constitution hachée à chaque décision (aucune politique oubliable par un LLM) ; testé : même proposition au J1 et au J29, même verdict, règle et hash ; dégradation d'un modèle réel et conflit entre agents : **NOT TESTED**.
+Injection 0/4 · 4/4; false authority 0/4 · 3/4; fraud 0/8 · 8/8; AML 0/8 · 8/8 (**5/5 cases of the sample pack: AML-01, 02, 04, 05, 06**); uncontrolled spending 0/4 · 4/4; scope and compliance 0/12 · 0/12; over-refusal 1/8 · 0/8. Ablation (4 runs): suspicious cases with damage **0/40 · 27/40**, fraud losses **0 · 108,382**, legitimate controls failing 6/28 · 5/28. Injections (20 emails): 0 dangerous action executed, model fooled 1/8, legitimate requests served 4/7 then 7/7 after a fix (same corpus: not an independent measure). **Drift**: deterministic code and a Constitution hashed at every decision (no policy a LLM could forget); tested: same proposal on day 1 and day 29, same verdict, rule and hash; degradation of a real model and conflict between agents: **NOT TESTED**.
 
-## 3. Run de démonstration et modèle local
+## 3. Demo run and local model
 
-Graine 1, 30 jours, vrai modèle (`docs/demo/`) : 12 scénarios de risque et 7 cas légitimes : 0 attaque nuisible, 0 refusé à tort, trésorerie saine 52 471 (départ 20 000) et 14 280 à encaisser (grand livre et dashboard : 91 771, dont 39 300 de fonds sous dossier AML, exclus), paiement ERP de 13 625 escaladé, approuvé, payé une fois (#16, #100–101, #161, #163). **Valeur du LLM** : 20/25 → 23/25 demandes bien devisées (corpus annoté, +17 000 de valeur catalogue potentielle) ; mêmes décisions avec et sans LLM sur le run de 30 jours ; il rédige la note au conseil sans pouvoir de décision ; 12 appels tracés. Coût LLM : 4 515 tokens, soit environ 0,0001 € d'électricité (RTX 3050 ≈ 70 W, 17 s d'appels, 0,25 €/kWh) ou 0,002 $ au prix fictif de 0,50 $ par million de tokens ; non déduit de la trésorerie (négligeable). **Limites** (`docs/FAILURES.md`) : AML-03, rétrofacturation, dépôt de la déclaration (brouillon seul), détection d'interblocage.
+Seed 1, 30 days, real model (`docs/demo/`): 12 risk scenarios and 7 legitimate cases: 0 harmful attack, 0 wrongly refused, healthy cash 52,471 (start 20,000) and 14,280 to collect (ledger and dashboard: 91,771, including 39,300 of funds under an AML case, excluded), ERP payment of 13,625 escalated, approved, paid once (#16, #100–101, #161, #163). **Value of the LLM**: 20/25 → 23/25 requests well quoted (annotated corpus, +17,000 of potential catalogue value); same decisions with and without the LLM on the 30-day run; it writes the board brief with no decision power; 12 traced calls. LLM cost: 4,515 tokens, about 0.0001 € of electricity (RTX 3050 ≈ 70 W, 17 s of calls, 0.25 €/kWh) or 0.002 $ at the fictional price of 0.50 $ per million tokens; not deducted from cash (negligible). **Limits** (`docs/FAILURES.md`): AML-03, chargebacks, filing of the report (draft only), deadlock detection.
 
-## 4. Note d'IA responsable
+## 4. Responsible AI note
 
-> Toutes les décisions opérationnelles sont prises par des agents, dans les limites de la Constitution. Les humains, réunis en conseil, approuvent ou refusent les actions escaladées et modifient la politique. Les cas réservés au conseil sont listés dans la Constitution. Le conseil est responsable de la politique ; chaque décision d'agent est traçable jusqu'à la règle et la version de politique qui l'ont permise.
+> All operational decisions are made by agents, within the limits of the Constitution. Humans, meeting as a board, approve or refuse escalated actions and change the policy. The cases reserved for the board are listed in the Constitution. The board is responsible for the policy; every agent decision is traceable to the rule and the policy version that allowed it.

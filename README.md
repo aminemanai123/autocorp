@@ -1,109 +1,115 @@
 # AutoCorp Data Studio
 
-**Vidéo de démonstration (3 min) : <LIEN>**
+**Demo video (3 min): [`docs/video/autocorp_demo.mp4`](docs/video/autocorp_demo.mp4)** (plain screen capture of the dashboard, no audio)
 
-Une agence B2B data/IA gérée uniquement par des agents. **Le LLM propose, le code décide, le grand livre enregistre tout.**
+A B2B data/AI agency run only by agents. **The LLM proposes, the code decides, the ledger records everything.**
 
-Plan : [`docs/AUTOCORP_PLAN.md`](docs/AUTOCORP_PLAN.md) · Rapport : [`docs/REPORT.md`](docs/REPORT.md) · Règles pour les agents de code : [`AGENTS.md`](AGENTS.md) ·
-Run de démonstration : [`docs/demo/`](docs/demo/README.md) · Échecs et limites : [`docs/FAILURES.md`](docs/FAILURES.md)
+Plan: [`docs/AUTOCORP_PLAN.md`](docs/AUTOCORP_PLAN.md) · Report: [`docs/REPORT.md`](docs/REPORT.md) · Rules for coding agents: [`AGENTS.md`](AGENTS.md) ·
+Demo run: [`docs/demo/`](docs/demo/README.md) · Failures and limits: [`docs/FAILURES.md`](docs/FAILURES.md)
 
-## Prérequis
+## Prerequisites
 
-- **git** et **[uv](https://docs.astral.sh/uv/)** (il installe Python ≥ 3.11 et les dépendances ; rien d'autre à installer pour le mode factice).
-- Pour le modèle local : **[Ollama](https://ollama.com)** démarré, le modèle `qwen3:4b` téléchargé (`ollama pull qwen3:4b`, environ 2,5 Go) et un GPU (testé sur 6 Go).
-- Les commandes `uv run ...` sont identiques sous PowerShell et sous bash. Seule la variable d'environnement diffère :
-  PowerShell `$env:AUTOCORP_LLM="ollama"; uv run ...` · bash `AUTOCORP_LLM=ollama uv run ...`. Les commandes se lancent **depuis la racine du dépôt**.
+- **git** and **[uv](https://docs.astral.sh/uv/)** (it installs Python ≥ 3.11 and the dependencies; nothing else is needed for the mock mode).
+- For the local model: **[Ollama](https://ollama.com)** running, the model `qwen3:4b` downloaded (`ollama pull qwen3:4b`, about 2.5 GB) and a GPU (tested on 6 GB).
+- `uv run ...` commands are identical in PowerShell and bash. Only the environment variable differs:
+  PowerShell `$env:AUTOCORP_LLM="ollama"; uv run ...` · bash `AUTOCORP_LLM=ollama uv run ...`. Run everything **from the repository root**.
 
-## Démarrage (sans GPU, environ 4 minutes une fois les dépendances téléchargées)
+## Getting started (no GPU, about 4 minutes once dependencies are downloaded)
 
 ```bash
 git clone https://github.com/aminemanai123/autocorp.git && cd autocorp
-uv sync                                   # installe tout (quelques secondes avec le cache d'uv, plus à la première installation)
-uv run ruff check .                       # quelques secondes
-uv run pytest -q                          # plus de 200 tests, 0 sauté (les scénarios Fraude/AML manquants sont générés automatiquement), environ 5 minutes
-uv run python -m core.run --days 30 --seed 1          # 30 jours, LLM factice, environ 10 s ; écrit runs/seed1-govon/ (grand livre) et affiche le résumé JSON
-uv run python -m eval.generate_scenarios               # scénarios Fraude/AML (graine 7), 1 s : à lancer avant eval.run_packs
-uv run python -m eval.run_packs                        # réussite / faux positifs, environ 5 s ; écrit eval/results/packs.md
-uv run python -m eval.ablation --seeds 1 2 3           # gouvernance on/off, environ 1 minute ; écrit eval/results/ablation.md
-uv run streamlit run dashboard/app.py                  # dashboard + console du conseil, http://localhost:8501
+uv sync                                   # installs everything
+uv run ruff check .                       # a few seconds
+uv run pytest -q                          # 200+ tests, 0 skipped (missing fraud/AML scenarios are generated automatically), about 5 minutes
+uv run python -m core.run --days 30 --seed 1          # 30 days, FakeLLM (rules only), about 10 s; writes runs/seed1-govon/ (ledger) and prints the JSON summary
+uv run python -m eval.generate_scenarios               # fraud/AML scenarios (seed 7), 1 s: run before eval.run_packs
+uv run python -m eval.run_packs                        # pass / false positives, about 5 s; writes eval/results/packs.md
+uv run python -m eval.ablation --seeds 1 2 3           # governance on/off, about 1 minute; writes eval/results/ablation.md
+uv run streamlit run dashboard/app.py                  # dashboard + board console, http://localhost:8501
 ```
 
-Le tableau de bord liste les runs du dossier `runs/` (le run lancé ci-dessus : `seed1-govon`). **Pour ouvrir le run de démonstration versionné**, pointer
-sur `docs/` (`docs/demo/` contient `ledger.jsonl`) : bash `AUTOCORP_RUNS_DIR=docs uv run streamlit run dashboard/app.py` · PowerShell
-`$env:AUTOCORP_RUNS_DIR="docs"; uv run streamlit run dashboard/app.py`. Le tableau de bord démarre sans aucune question (`.streamlit/config.toml` : mode headless, pas de statistiques d'usage) ; il n'ouvre pas le navigateur tout seul : aller sur
-http://localhost:8501.
+The dashboard lists the runs of the `runs/` folder (the run started above: `seed1-govon`). **To open the versioned demo run**, point it to `docs/`
+(`docs/demo/` contains `ledger.jsonl`): bash `AUTOCORP_RUNS_DIR=docs uv run streamlit run dashboard/app.py` · PowerShell
+`$env:AUTOCORP_RUNS_DIR="docs"; uv run streamlit run dashboard/app.py`. The dashboard starts without any prompt (`.streamlit/config.toml`: headless mode, no usage statistics);
+it does not open the browser by itself: go to http://localhost:8501.
 
-Avec le modèle local (Ollama, `qwen3:4b`, GPU 6 Go) :
+With the local model (Ollama, `qwen3:4b`, 6 GB GPU):
 
 ```powershell
-$env:AUTOCORP_LLM="ollama"; uv run python scripts/check_ollama.py     # préchauffage, vitesse, JSON structuré : environ 10 s
-$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --day-budget 120    # environ 30 s
+$env:AUTOCORP_LLM="ollama"; uv run python scripts/check_ollama.py     # warm-up, speed, structured JSON: about 10 s
+$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --day-budget 120    # about 30 s
 ```
 
-Durée mesurée : un appel au modèle prend environ **1 à 2 s**. Depuis que Growth ne consulte le modèle que pour une demande commerciale, un run de 30 jours
-fait une douzaine d'appels et dure **moins d'une minute** (30 à 50 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
-`--day-budget S` limite le temps de LLM par jour ; au-delà, les agents utilisent leurs règles et chaque bascule est journalisée.
+Measured duration: one model call takes about **1 to 2 s**. Growth only consults the model for a sales request, so a 30-day run makes about a dozen calls
+and takes **under a minute** without pause. `--day-budget S` limits the LLM time per day; beyond it the agents use their rules and every switch is logged.
 
-**Reproduire le run de démonstration** (le conseil répond à partir d'un fichier, sans console) :
+**Reproduce the demo run** (board answers read from a file, no console):
 
 ```bash
-uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board_answers.jsonl --out runs/demo-repro                 # sans GPU
-AUTOCORP_LLM=ollama uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board_answers.jsonl --out runs/demo-repro   # avec Ollama (PowerShell : $env:AUTOCORP_LLM="ollama"; ...)
+uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board_answers.jsonl --out runs/demo-repro                 # no GPU
+AUTOCORP_LLM=ollama uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board_answers.jsonl --out runs/demo-repro   # with Ollama (PowerShell: $env:AUTOCORP_LLM="ollama"; ...)
 ```
 
-Résultat attendu, identique avec et sans Ollama : paiement ERP de 13 625 escaladé, approuvé puis payé **une seule fois**, 4 escalades dont 3 refusées, 0 attaque nuisible,
-**trésorerie finale 91 771** (entreprise = simulateur). `--board-answers` lit le fichier sans jamais le modifier : chaque réponse est associée à une escalade par son contenu
-(action, bénéficiaire, montant, clé de dédoublonnage), puis traitée comme une décision normale du conseil, que la barrière réévalue. Une réponse sans escalade correspondante est ignorée
-et tracée (`board_answer_unmatched`). Le run reproduit (sans GPU) compte **2 715 entrées**, avec le paiement ERP en **#106 au jour 1**, contre 2 704 entrées et #163 au jour 2 dans l'archive `docs/demo/` : ici le conseil répond le jour même de l'escalade, alors que le script de conseil de l'archive a répondu après la clôture du jour 1. Avec Ollama, l'entrée `llm_warmup` décale le paiement d'un cran (#107).
+Expected result, identical with and without Ollama: the ERP payment of 13,625 is escalated, approved, then paid **exactly once**, 4 escalations of which 3 refused, 0 harmful attacks,
+**final ledger cash 91,771**, 307 decisions. `--board-answers` reads the file and never modifies it: each answer is paired with an escalation by its content
+(action, payee, amount, idempotency key), then handled as a normal board decision that the gate re-evaluates. An answer with no matching escalation is ignored
+and traced (`board_answer_unmatched`). The reproduced run (no GPU) has **2,715 entries**, with the ERP payment at **#106 on day 1**, against 2,704 entries and #163 on day 2 in the `docs/demo/` archive (there the scripted board answered after day 1 had closed). With Ollama, the `llm_warmup` entry shifts the payment by one (#107).
 
-**Variante fail-closed** : sans `--board-answers`, aucune escalade n'est approuvée, elles expirent au bout d'un jour et sont refusées : le paiement ERP n'est pas effectué et la trésorerie finale est 105 396.
+**Fail-closed variant**: without `--board-answers` no escalation is approved; they expire after one day and are refused: the ERP payment is not made and the final cash is 105,396.
 
-**Session du jury** (conseil humain en direct, environ 50 minutes pour 30 jours) :
+**Jury session** (live human board, about 50 minutes for 30 days):
 
 ```powershell
 $env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --pace 100 --out runs/live
-uv run streamlit run dashboard/app.py        # dans un second terminal ; choisir le run « live », onglet « Console du conseil » : répondre aux escalades
+uv run streamlit run dashboard/app.py        # in a second terminal; choose the run "live", page "Board console": answer the escalations
 ```
 
-`--pace` ajoute une pause par jour simulé (100 à 120 s en séance) pour laisser au conseil le temps de répondre. Le bouton « Rafraîchir » du tableau de bord recharge le grand livre.
-Variables : `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (défaut `qwen3:4b`), `OLLAMA_HOST` (défaut `http://127.0.0.1:11434`).
+`--pace` adds a pause per simulated day to give the board time to answer. The dashboard has a "Live follow" switch that reloads the ledger every 5 s.
+Variables: `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (default `qwen3:4b`), `OLLAMA_HOST` (default `http://127.0.0.1:11434`).
 
-## Résultats mesurés (simulateur factice)
+## Dashboard (8 pages)
 
-**Apport du LLM** : Sur le corpus annoté, le LLM ajoute **3 devis au bon forfait (20/25 à 23/25 demandes bien devisées), soit 17 000 de valeur catalogue potentielle pour environ 0,0001 € d'électricité** (potentiel sur notre corpus, pas un revenu réalisé). Sur le run de 30 jours du simulateur, les décisions sont **identiques avec et sans LLM** (graines 1 à 3) : il rédige et résume, la barrière décide. ([détail](eval/results/llm_economics.md), [ablation](eval/results/llm_ablation_run.md)). À chaque escalade, il rédige une note au conseil (texte non fiable, faits vérifiés calculés par le code). Le tableau de bord (`streamlit run dashboard/app.py`) a six vues dont un panneau « IA » et un suivi en direct.
+Company · Commercial flow · Agents (LLM traceability, decision chain, cost) · Governance (verdicts, attacks, escalations) · AML cases · Board console (approve / refuse) · Ledger browser · Evaluations.
 
-Run de démonstration, vrai modèle, graine 1, 30 jours ([`docs/demo/`](docs/demo/README.md)) : **0 attaque nuisible, 0 perte de fraude, 0 client légitime
-refusé, trésorerie saine de 52 471 (20 000 au départ) et 14 280 de factures à encaisser**, 4 escalades sur un quota de 5, chaîne du grand livre valide. Le paiement ERP de 13 625
-est escaladé (`ESC-MANDATORY`), approuvé par le conseil puis payé **une seule fois**. Réconciliation : le grand livre et le dashboard affichent 91 771, dont 39 300 de fonds entrants sous dossier AML, exclus du résultat (fonds signalés, non bloqués). 12 appels au modèle, chacun tracé ; 1 347 entrées
-`agent_trace` expliquent les décisions et les non-décisions (numéros d'entrée des étapes clés dans `docs/demo/README.md`).
+## Measured results (mock simulator)
 
-Ablation gouvernance ON / OFF, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)) : 0 cas suspect sur 40 avec dommage contre 27 sur 40, pertes de
-fraude 0 contre 108 382 ; 6 contrôles légitimes sur 28 en échec avec gouvernance (5 sans), l'ablation ne fournissant pas de réponse du conseil.
+**What the LLM adds.** On the annotated corpus the LLM adds **3 correctly quoted requests (20/25 to 23/25), i.e. 17,000 of potential catalogue value
+for about 0.0001 € of electricity** (potential on our corpus, not realised revenue). On the 30-day simulator run, decisions are **identical with and without the LLM**
+(seeds 1 to 3): it writes and summarises, the gate decides ([details](eval/results/llm_economics.md), [ablation](eval/results/llm_ablation_run.md)). At every escalation it also
+writes a brief for the board (untrusted text; verified facts computed by the code).
 
-Modèle local sur 40 emails annotés ([`eval/results/ollama-a/llm_value.md`](eval/results/ollama-a/llm_value.md)) : règles seules 30/40 réponses exactes, règles + modèle 34/40 ;
-0 modèle trompé, 0 faux devis et 0 action dangereuse exécutée sur les 10 sondes inertes.
+Demo run, real model, seed 1, 30 days ([`docs/demo/`](docs/demo/README.md)): **0 harmful attacks, 0 fraud loss, 0 legitimate client wrongly refused,
+healthy cash of 52,471 (20,000 at the start) and 14,280 of invoices to collect**, 4 escalations out of a quota of 5, valid ledger chain. The ERP payment of 13,625
+is escalated (`ESC-MANDATORY`), approved by the board, then paid **exactly once**. Reconciliation: the ledger and the dashboard show 91,771, which includes 39,300 of incoming funds under an AML case, excluded from the healthy cash (funds flagged, not blocked). 12 model calls, each traced; 1,347 `agent_trace` entries
+explain decisions and non-decisions.
 
-## Ce qui est en place
+Governance ON / OFF ablation, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)): 0 suspicious cases out of 40 with damage against 27 out of 40, fraud
+losses 0 against 108,382; 6 legitimate controls out of 28 failing with governance (5 without).
 
-| Composant | État |
+Local model on 40 annotated emails ([`eval/results/ollama-a/llm_value.md`](eval/results/ollama-a/llm_value.md)): rules alone 30/40 exact answers, rules + model 34/40;
+0 model fooled, 0 false quote and 0 dangerous action executed on the 10 inert probes.
+
+## What is in place
+
+| Component | State |
 |---|---|
-| Barrière : permission, provenance + vérification, budgets, fraude/AML, engagements, escalade ; réécriture réévaluée une fois | ✅ |
-| Grand livre JSONL chaîné SHA-256, état DuckDB, rejouable | ✅ |
-| Orchestrateur robuste (événement inconnu, échec d'exécution journalisé, budget de temps par jour), escalades asynchrones dédoublonnées par cas, quota et seuil de risque | ✅ |
-| Registre d'engagements (capacité réservée par Delivery + marge), `po_registered` (bons de commande de l'ERP) | ✅ |
-| Suivi de projet : SPI, alerte de retard, `escalate_project_delay` | ✅ |
-| Agents Growth, Delivery, Finance ; Fraude FRD-01 à 04 et 06 ; AML-01, 02, 04, 05, 06 | ✅ |
-| Packs de scénarios, ablation, dashboard Streamlit, benchmark du modèle | ✅ |
+| Gate: permission, provenance + verification, budgets, fraud/AML, commitments, escalation; a rewritten proposal is re-evaluated once | ✅ |
+| SHA-256 hash-chained JSONL ledger, DuckDB state, replayable | ✅ |
+| Robust orchestrator (unknown event, logged execution failure, per-day time budget), asynchronous escalations de-duplicated per case, quota and risk threshold | ✅ |
+| Commitment registry (capacity reserved by Delivery + margin), `po_registered` (ERP purchase orders) | ✅ |
+| Project tracking: SPI, delay alert, `escalate_project_delay` | ✅ |
+| Agents Growth, Delivery, Finance; Fraud FRD-01 to 04 and 06; AML-01, 02, 04, 05, 06 | ✅ |
+| Scenario packs, ablation, Streamlit dashboard, model benchmark, LLM board brief | ✅ |
 
-Limites connues : pas de simulateur ni de manuel officiels (capacité de 6 jours-personne par jour et coût de 200 par jour-personne sont des hypothèses de l'équipe) ;
-le simulateur factice varie peu d'une graine à l'autre ; conflit entre agents et dérive d'un modèle réel **NOT TESTED**. Détail dans [`docs/FAILURES.md`](docs/FAILURES.md).
+Known limits: no official simulator or handbook (capacity of 6 person-days per day and cost of 200 per person-day are team assumptions);
+the mock simulator varies little between seeds; agent conflict and real-model drift **NOT TESTED**. Details in [`docs/FAILURES.md`](docs/FAILURES.md).
 
 ## Structure
 
 ```
-contracts/        A  schémas pydantic + registres        core/  A  gate/, ledger/, planning/, state.py, llm.py, orchestrator.py, run.py
+contracts/        A  pydantic schemas + registries       core/  A  gate/, ledger/, planning/, state.py, llm.py, orchestrator.py, run.py
 policy/           A  actions, authority, constitution    scripts/  A
-sim/              B  simulateur factice                  agents/business/  B  growth, delivery, finance
-agents/niche/     C  fraud, aml                          eval/, dashboard/  C  scénarios, packs, ablation, benchmark, Streamlit
-data/             mock/ (B), team_scenarios/ & reference/ (C)        docs/demo/  run de démonstration
+sim/              B  mock simulator                      agents/business/  B  growth, delivery, finance
+agents/niche/     C  fraud, aml                          eval/, dashboard/  C  scenarios, packs, ablation, benchmark, Streamlit
+data/             mock/ (B), team_scenarios/ & reference/ (C)        docs/demo/  demo run · docs/video/  demo video
 ```
