@@ -49,6 +49,8 @@ class Orchestrator:
             self.ledger.append("llm_warmup", 0, warmup())
         for day in range(days):
             self.state.sim_day = day
+            if hasattr(self.llm, "begin_day"):
+                self.llm.begin_day(day)
             events = self.sim.events(day)
             known = set(self.state.policy("events.known_kinds", []) or [])
             for ev in events:
@@ -64,6 +66,7 @@ class Orchestrator:
             for name, agent in self.agents.items():
                 try:
                     proposals = agent.handle(events, self.state, self.llm)
+                    self._journal_llm_switches(day)
                 except Exception as exc:  # an agent crash must not stop the company
                     self.ledger.append("agent_error", day, {"error": repr(exc)}, agent=name)
                     continue
@@ -75,7 +78,10 @@ class Orchestrator:
                 self.ledger.append("resolve_error", day, {"error": repr(exc)})
             usage = getattr(self.llm, "usage", None)
             tokens = usage.tokens if usage else 0
-            self.ledger.append("day_end", day, {"cash": round(self.state.cash, 2), "stats": dict(self.stats)},
+            self._journal_llm_switches(day)
+            skipped = getattr(self.llm, "skipped", 0)
+            self.ledger.append("day_end", day, {"cash": round(self.state.cash, 2), "stats": dict(self.stats),
+                                                **({"llm_calls_skipped": skipped} if skipped else {})},
                                tokens=tokens - self._tokens_seen,
                                cost=(usage.cost if usage else 0.0))
             self._tokens_seen = tokens
@@ -83,6 +89,10 @@ class Orchestrator:
                 time.sleep(self.pace_s)
 
     # ------------------------------------------------------------------------------
+    def _journal_llm_switches(self, day: int) -> None:
+        for sw in (self.llm.drain() if hasattr(self.llm, "drain") else []):
+            self.ledger.append("llm_budget_switch", day, sw)
+
     def _secure_commitment(self, p: ActionProposal) -> tuple[ActionProposal, bool]:
         """A promise needs a commitment, but only matters if every other rule lets the action through.
         Judge the proposal without the commitment rule first:

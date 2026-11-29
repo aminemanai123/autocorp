@@ -128,6 +128,41 @@ class OllamaLLM:
         return None
 
 
+class DayBudgetLLM:
+    """Wall-clock budget per simulated day. Once spent, the model is no longer called for the rest of the day:
+    `structured` returns None, so every agent takes its deterministic rule fallback. Each switch is recorded
+    in `switches` (drained by the orchestrator into the ledger). Off unless --day-budget is given."""
+
+    def __init__(self, inner, budget_s: float, clock=time.monotonic) -> None:
+        self.inner, self.budget_s, self._clock = inner, budget_s, clock
+        self.switches: list[dict] = []
+        self.skipped = 0
+        self.exhausted = False
+        self._t0 = clock()
+        self._day = 0
+
+    def __getattr__(self, name):  # usage, warmup, ...
+        return getattr(self.inner, name)
+
+    def begin_day(self, day: int) -> None:
+        self._t0, self._day, self.exhausted, self.skipped = self._clock(), day, False, 0
+
+    def drain(self) -> list[dict]:
+        out, self.switches = self.switches, []
+        return out
+
+    def structured(self, schema, system, user, tier: Literal["small", "large"] = "small"):
+        elapsed = self._clock() - self._t0
+        if self.exhausted or elapsed >= self.budget_s:
+            if not self.exhausted:
+                self.exhausted = True
+                self.switches.append({"day": self._day, "elapsed_s": round(elapsed, 1), "budget_s": self.budget_s,
+                                      "mode": "rule_fallback"})
+            self.skipped += 1
+            return None
+        return self.inner.structured(schema, system, user, tier)
+
+
 def _strip_to_json(text: str) -> str:
     start, end = text.find("{"), text.rfind("}")
     return text[start:end + 1] if start != -1 and end != -1 else text

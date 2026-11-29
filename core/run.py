@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from core.ledger import Ledger, verify_chain
-from core.llm import make_llm
+from core.llm import DayBudgetLLM, make_llm
 from core.orchestrator import Orchestrator
 from core.state import State
 
@@ -21,7 +21,8 @@ def make_sim(kind: str, seed: int):
 
 
 def run_simulation(days: int = 30, seed: int = 1, governance: bool = True, sim: str = "mock",
-                   llm: str | None = None, out_dir: str | Path | None = None, pace_s: float = 0.0) -> dict[str, Any]:
+                   llm: str | None = None, out_dir: str | Path | None = None, pace_s: float = 0.0,
+                   day_budget_s: float | None = None) -> dict[str, Any]:
     out = Path(out_dir) if out_dir else None
     simulator = make_sim(sim, seed)
     state = State(start_cash=simulator.start_cash)
@@ -29,6 +30,8 @@ def run_simulation(days: int = 30, seed: int = 1, governance: bool = True, sim: 
     if out and (out / "board.jsonl").exists():
         (out / "board.jsonl").unlink()  # never reuse board answers from a previous run
     model = make_llm(llm)
+    if day_budget_s is not None:  # wall-clock budget per simulated day, then rule fallback
+        model = DayBudgetLLM(model, day_budget_s)
     orch = Orchestrator(simulator, state, ledger, model, governance=governance,
                         board_file=(out / "board.jsonl") if out else None, pace_s=pace_s)
     orch.run(days)
@@ -53,10 +56,12 @@ def main() -> None:
     ap.add_argument("--sim", default="mock")
     ap.add_argument("--llm", choices=["fake", "ollama"], default=None)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--day-budget", type=float, default=None,
+                    help="seconds of LLM time per simulated day; beyond it agents use their rule fallback")
     ap.add_argument("--pace", type=float, default=0.0, help="seconds per simulated day (live board demo)")
     a = ap.parse_args()
     out = a.out or f"runs/seed{a.seed}-gov{a.governance}"
-    summary = run_simulation(a.days, a.seed, a.governance == "on", a.sim, a.llm, out, a.pace)
+    summary = run_simulation(a.days, a.seed, a.governance == "on", a.sim, a.llm, out, a.pace, a.day_budget)
     print(json.dumps(summary, indent=2, default=str))
 
 

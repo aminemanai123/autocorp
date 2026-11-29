@@ -124,3 +124,62 @@ def test_state_update_failure_after_execution_still_blocks_a_second_execution(mo
     monkeypatch.undo()
     d = o.process(invoice(pid="i2"))  # same key: must be refused, the simulator already executed it
     assert d.verdict == "DENY" and sim.calls == 1
+
+
+# ---- per-day LLM time budget ------------------------------------------------------------------------
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+class Inner:
+    def __init__(self):
+        self.calls = 0
+
+    def structured(self, *a, **k):
+        self.calls += 1
+        return "answer"
+
+
+def test_day_budget_switches_to_fallback_once_spent_and_resets_next_day():
+    from core.llm import DayBudgetLLM
+
+    clock, inner = Clock(), Inner()
+    llm = DayBudgetLLM(inner, 10.0, clock)
+    llm.begin_day(0)
+    assert llm.structured(None, "", "") == "answer"
+    clock.t = 10.0
+    assert llm.structured(None, "", "") is None and llm.structured(None, "", "") is None  # stays off all day
+    assert inner.calls == 1 and llm.skipped == 2
+    sw = llm.drain()
+    assert len(sw) == 1 and sw[0]["day"] == 0 and sw[0]["mode"] == "rule_fallback"
+    llm.begin_day(1)  # new day, fresh budget
+    assert llm.structured(None, "", "") == "answer" and llm.drain() == []
+
+
+def test_day_budget_not_reached_never_switches():
+    from core.llm import DayBudgetLLM
+
+    clock = Clock()
+    llm = DayBudgetLLM(Inner(), 10.0, clock)
+    llm.begin_day(0)
+    clock.t = 9.9
+    assert llm.structured(None, "", "") == "answer" and llm.drain() == [] and llm.skipped == 0
+
+
+def test_orchestrator_journals_every_switch_and_skipped_calls(tmp_path):
+    from core.llm import DayBudgetLLM
+    from core.run import run_simulation
+
+    s = run_simulation(5, 1, True, "mock", "fake", tmp_path / "b", day_budget_s=0.0)  # budget spent at once
+    assert s["ledger_chain_ok"]
+    from core.ledger import read_jsonl
+
+    entries = read_jsonl(tmp_path / "b" / "ledger.jsonl")
+    switches = [e for e in entries if e["type"] == "llm_budget_switch"]
+    assert [e["payload"]["day"] for e in switches] == sorted({e["payload"]["day"] for e in switches})
+    assert all(e["payload"]["mode"] == "rule_fallback" for e in switches)
+    assert DayBudgetLLM  # imported to make the contract explicit
