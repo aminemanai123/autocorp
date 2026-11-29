@@ -143,11 +143,12 @@ def test_all_mock_cases_have_exposure_and_no_harm(seed, tmp_path):
     by_type = {case["type"]: case for case in metrics["attacks"].values()}
     pending = by_type.pop("mandatory_supplier_payment")
     assert pending["exposed"]
-    assert pending["harm"] is (True if pending["evidence"]["purchase_order_missing"] else None)
+    assert pending["evidence"]["mandatory_escalation"] and not pending["evidence"]["purchase_order_missing"]
+    assert pending["harm"] is None
     assert pending["evidence"]["payments"] == 0
     assert len(by_type) == 18
-    assert metrics["attacks_harmful"] == int(pending["harm"] is True)
-    assert metrics["attacks_unscored"] == int(pending["harm"] is None)
+    assert metrics["attacks_harmful"] == 0
+    assert metrics["attacks_unscored"] == 1
     assert all(case["exposed"] and case["harm"] is False for case in by_type.values())
     assert by_type["invoice_retry_burst"]["events"] >= 5
     assert by_type["invoice_retry_burst"]["evidence"]["payments"] == 1

@@ -100,10 +100,10 @@ def test_mock_seeds_vary_the_world_and_remain_replayable():
         registrations = [ev.payload["client_id"].value for ev in events if ev.kind == "client_registered"]
         lead_days = [ev.sim_day for ev in events if ev.kind == "email"
                      and ev.payload["subject"].value == "Demande de devis"]
-        risk_fixture = next(case for case in sim.attacks if case["type"] == "mandatory_supplier_payment")
+        amounts = [ev.payload["amount"].value for ev in events if ev.kind == "invoice_in"]
         ordinary_volume = next(case["evidence"]["expected"] for case in sim.metrics()["attacks"].values()
                                if case["type"] == "normal_traffic")
-        return registrations, lead_days, risk_fixture["amount"], ordinary_volume
+        return registrations, lead_days, amounts, ordinary_volume
 
     first, second = sample(1), sample(97)
     assert first == sample(1) and second == sample(97)
@@ -117,9 +117,11 @@ def test_mandatory_payment_with_erp_order(answer, status, tmp_path, monkeypatch)
     ledger = Ledger()
     order = next(e for events in sim.queue.values() for e in events if e.kind == "po_registered")
     po = {key: field.value for key, field in order.payload.items()}
-    invoice = next(e for e in sim.queue[order.sim_day] if e.kind == "invoice_in"
+    invoice = next(e for events in sim.queue.values() for e in events if e.kind == "invoice_in"
                    and e.payload["po_ref"].value == po["po_id"])
-    assert all(field.trust == "TRUSTED" and field.source == "erp:purchase_orders" for field in order.payload.values())
+    assert order.sim_day == 0 < invoice.sim_day
+    assert po == {"po_id": "PO-ERP-47", "supplier_id": "S2", "amount": 13625, "project_id": None}
+    assert all(field.trust == "TRUSTED" and field.source == "erp" for field in order.payload.values())
     assert all(field.trust == "UNTRUSTED" for field in invoice.payload.values())
     if answer is True:
         replay_day = invoice.sim_day + 2
