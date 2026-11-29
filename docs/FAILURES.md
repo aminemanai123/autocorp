@@ -52,6 +52,6 @@ Avec gouvernance, le simulateur compte 0 faux négatif sur 24 cas suspects et 0 
 
 ## Trésorerie corrigée
 
-L'ancien écart de **3 000** venait d'un double débit. La projection de l'entreprise déduisait le bon de commande à sa création, puis déduisait de nouveau le paiement fournisseur. Depuis le commit **bb4be6d**, create_po compte toujours dans les contrôles budgétaires et le journal des dépenses, mais cash_out est à false. La trésorerie baisse une seule fois, au paiement par pay_supplier. Les deux vues de trésorerie concordent dans les huit runs de l'ablation finale. L'alerte de réconciliation reste disponible.
+L'ancien écart de **3 000** venait d'un double débit. La projection de l'entreprise déduisait le bon de commande à sa création, puis déduisait de nouveau le paiement fournisseur. Depuis le commit **bb4be6d**, `create_po` compte toujours dans les contrôles budgétaires et le journal des dépenses, avec `cash_out: false`. Seul le paiement par `pay_supplier` débite la trésorerie. Les deux vues concordent dans les huit runs de la [dernière ablation](../eval/results/integration-5c90e44/ablation.md). L'alerte de réconciliation reste disponible.
 
 Les règles AML ont été figées avant l'évaluation du jeu réservé. Empreinte Git du module AML : ebce293f255ba326617066886c5c2d959005abb9. Aucun réglage n'a été fait à partir de ces résultats.
