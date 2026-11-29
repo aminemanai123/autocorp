@@ -66,9 +66,13 @@ def project_state():
     return state
 
 
-def test_delivery_amends_only_an_out_of_scope_request_from_the_project_client():
+@pytest.mark.parametrize("request_text", [
+    "Pouvez-vous ajouter un audit ?",
+    "Pourriez-vous aussi réaliser un audit de la qualité du flux ?",
+])
+def test_delivery_amends_only_an_out_of_scope_request_from_the_project_client(request_text):
     state = project_state()
-    ev = email("Pouvez-vous ajouter un audit ?", client="client")
+    ev = email(request_text, client="client")
     ev.payload.update(project_id=trusted("project", "crm:project_mailbox"), message_id=trusted("mid", "mail:server"))
     delivery = Delivery()
     reply, = delivery.handle([ev, ev], state, FakeLLM())

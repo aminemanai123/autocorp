@@ -8,5 +8,5 @@ delivery:
   supplementary_services:
     dashboard:
       audit:
-        request_phrases: ["ajouter un audit", "ajouter un diagnostic"]
+        request_phrases: ["ajouter un audit", "ajouter un diagnostic", "réaliser un audit"]
         scope: "Audit de la qualité des données en complément du tableau de bord"
