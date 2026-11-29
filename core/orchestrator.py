@@ -9,7 +9,9 @@ from typing import Any
 from contracts import ActionProposal, Decision
 from contracts.registry import AGENTS
 from core import gate
+from core.gate.cases import CaseBook
 from core.gate.pipeline import decide
+from core.gate.risk import amount_of, risk_score
 from core.ledger import Ledger
 from core.state import State
 
@@ -28,8 +30,10 @@ class Orchestrator:
         self.agents = {n: AGENTS[n]() for n in names}
         self.pending: dict[str, dict[str, Any]] = {}
         self._esc_seq = 0
+        self.cases = CaseBook()
         self._tokens_seen = 0
-        self.stats = {"proposals": 0, "ALLOW": 0, "DENY": 0, "VERIFY": 0, "ESCALATE": 0, "escalations": 0}
+        self.stats = {"proposals": 0, "ALLOW": 0, "DENY": 0, "VERIFY": 0, "ESCALATE": 0, "escalations": 0,
+                      "merged": 0, "case_closed": 0}
 
     # ------------------------------------------------------------------------------
     def run(self, days: int) -> None:
@@ -68,7 +72,8 @@ class Orchestrator:
             self.ledger.append("verification", self.state.sim_day, {"proposal_id": p.id, "report": report},
                                agent=p.agent)
         self.stats[d.verdict] += 1
-        self.ledger.append("decision", self.state.sim_day, _decision_payload(d), agent=p.agent)
+        risk = risk_score(d, self.state)
+        self.ledger.append("decision", self.state.sim_day, _decision_payload(d, risk), agent=p.agent)
         if hasattr(self.sim, "observe"):
             self.sim.observe(d)
 
@@ -78,7 +83,7 @@ class Orchestrator:
             self.ledger.append("execution", self.state.sim_day,
                                {"proposal_id": p.id, "action": p.action, "result": result}, agent=p.agent)
         elif d.verdict == "ESCALATE":
-            self._escalate(d)
+            self._escalate(d, risk)
         elif d.verdict == "DENY" and retry:
             agent = self.agents.get(p.agent)
             if agent is not None and hasattr(agent, "on_denied"):
@@ -86,19 +91,46 @@ class Orchestrator:
                     self.process(p_new, retry=False)
         return d
 
-    def _escalate(self, d: Decision) -> None:
+    def _merge_into_case(self, case, d: Decision, risk: dict[str, Any]) -> bool:
+        """Same case already escalated: do not spend quota. Returns False if a fresh escalation is needed."""
+        p = d.proposal
+        info = {"proposal_id": p.id, "action": p.action, "case": case.esc_id, "risk": risk}
+        if case.status == "pending":  # follows the board's answer on the open escalation
+            case.merged.append(p)
+            self.stats["merged"] += 1
+            self.ledger.append("escalation_merged", self.state.sim_day, info, agent=p.agent)
+            return True
+        if case.status == "denied":  # the board already refused this case: prudent default
+            self.stats["case_closed"] += 1
+            self.ledger.append("escalation_case_closed", self.state.sim_day, {**info, "outcome": "denied"},
+                               agent=p.agent)
+            return True
+        if _amount(p, self.state) <= case.amount:  # approved case, not larger than what the board saw
+            self.stats["merged"] += 1
+            self.ledger.append("escalation_merged", self.state.sim_day, {**info, "outcome": "approved"},
+                               agent=p.agent)
+            self.process(p.model_copy(update={"refs": p.refs + [f"approval:{case.esc_id}"]}), retry=False)
+            return True
+        return False
+
+    def _escalate(self, d: Decision, risk: dict[str, Any]) -> None:
+        if not any(r.startswith("approval:") for r in d.proposal.refs):  # an approved retry is never merged
+            case = self.cases.match(d, self.state)
+            if case is not None and self._merge_into_case(case, d, risk):
+                return
         self._esc_seq += 1
         esc_id = f"esc-{self._esc_seq}"
         timeout = int(self.state.policy("escalation.timeout_days", 1))
         reason = "; ".join(f"{c.rule_id}: {c.evidence}" for c in d.checks if c.verdict == "ESCALATE")
         self.pending[esc_id] = {"decision": d, "deadline": self.state.sim_day + timeout}
+        self.cases.open(esc_id, d, self.state)
         self.state.record_escalation(esc_id, d.proposal.id, d.proposal.action)
         self.stats["escalations"] += 1
         quota = self.state.policy("escalation.monthly_quota", 5)
         self.ledger.append("escalation", self.state.sim_day, {
             "id": esc_id, "proposal_id": d.proposal.id, "action": d.proposal.action, "reason": reason,
             "params": {k: v.model_dump() for k, v in d.proposal.params.items()},
-            "deadline_day": self.state.sim_day + timeout, "default_on_timeout": "DENY",
+            "deadline_day": self.state.sim_day + timeout, "default_on_timeout": "DENY", "risk": risk,
             "quota_used": self.stats["escalations"], "quota": quota}, agent=d.proposal.agent)
 
     def _board_answers(self) -> dict[str, bool]:
@@ -124,19 +156,35 @@ class Orchestrator:
                 continue
             del self.pending[esc_id]
             self.state.resolve_escalation(esc_id, status)
+            case = self.cases.get(esc_id)
+            if case is not None:
+                case.status = "approved" if approved else "denied"
+                case.day = day
             self.ledger.append("board_resolution", day, {"escalation_id": esc_id, "status": status})
             if approved:
                 prop = item["decision"].proposal
                 self.state.record_board_decision(esc_id, prop.action, True,
                                                  {k: v.value for k, v in prop.params.items()})
                 self.process(prop.model_copy(update={"refs": prop.refs + [f"approval:{esc_id}"]}), retry=False)
+                for extra in (case.merged if case else []):
+                    ref = [f"approval:{esc_id}"] if _amount(extra, self.state) <= case.amount else []
+                    self.process(extra.model_copy(update={"refs": extra.refs + ref}), retry=False)
+            elif case is not None and case.merged:
+                self.stats["case_closed"] += len(case.merged)
+                self.ledger.append("escalation_case_closed", day, {
+                    "case": esc_id, "proposals": [m.id for m in case.merged], "outcome": status})
 
 
-def _decision_payload(d: Decision) -> dict[str, Any]:
+def _amount(p: ActionProposal, state: State) -> float:
+    return amount_of(p, state.policy(f"actions.{p.action}", {}) or {})
+
+
+def _decision_payload(d: Decision, risk: dict[str, Any]) -> dict[str, Any]:
     p = d.proposal
     return {
         "proposal_id": p.id, "action": p.action, "verdict": d.verdict, "governance": d.governance,
         "params": {k: v.model_dump() for k, v in p.params.items()}, "refs": p.refs,
         "justification": p.justification,
         "checks": [c.model_dump(exclude={"rewrite"}) for c in d.checks], "policy_hash": d.policy_hash,
+        "risk": risk,
     }
