@@ -25,7 +25,7 @@ $env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --day-b
 ```
 
 Durée mesurée : un appel au modèle prend environ **1 à 2 s**. Depuis que Growth ne consulte le modèle que pour une demande commerciale, un run de 30 jours
-fait une douzaine d'appels et dure **moins d'une minute** (45 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
+fait une douzaine d'appels et dure **moins d'une minute** (48 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
 `--day-budget S` limite le temps de LLM par jour ; au-delà, les agents utilisent leurs règles et chaque bascule est journalisée.
 
 **Session du jury** (conseil humain en direct, environ 1 h pour 30 jours) :

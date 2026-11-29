@@ -6,7 +6,7 @@ Journal, résumé et réponses du conseil d'un run de 30 jours avec le **vrai mo
 | | |
 |---|---|
 | Date | 29 novembre 2026 |
-| Code | commit `f2f77fe` (branche `main`, 199 tests verts : traces des agents de B incluses) |
+| Code | commit `6f652d4` (branche `main`, 199 tests verts : traces des agents de B et correctif de la capture d'identifiant d'appel, PR #20, inclus) |
 | Graine | 1, simulateur factice, gouvernance activée, **sans `--pace`**, cache LLM vide |
 | Modèle | qwen3:4b (Q4_K_M, digest `sha256:359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`), Ollama 0.40.19, GPU |
 | Commande | équivalente à `uv run python -m core.run --days 30 --seed 1 --llm ollama --day-budget 120 --out runs/demo`, lancée par un script qui joue aussi le conseil (`--out runs/demo-final`) |
@@ -50,7 +50,14 @@ Les 12 `llm_call` du run sont aux entrées 61, 115, 239, 512, 662, 786 à 789, 1
 - **Trésorerie de l'entreprise = trésorerie du simulateur** : 91 771. 10 devis envoyés, 10 projets livrés, TVA déclarée à temps.
 - **12 appels au modèle**, tous `model` (jamais le cache), 4 515 jetons, 0 échec, aucune bascule du budget de temps ; 13 décisions citent leurs `llm_call_ids`.
 - **1 347 entrées `agent_trace`** : 1 047 non-décisions (`no_action`, dont 312 emails écartés par Growth) et 300 propositions, chacune avec sa raison.
-- Durée : 45 s pour 30 jours.
+- Durée : 48 s pour 30 jours.
+
+## Cohérence des traces avec les appels (vérifiée)
+
+- Les 12 traces qui citent un `llm_call_id` concernent bien **le même événement** que l'appel : le hash d'entrée de chaque `llm_call` est recalculé à partir de
+  l'email de la trace (même source, même texte) et correspond dans les 12 cas, avec le même agent. Chaque appel est cité exactement une fois.
+- Les 1 335 traces sans appel ne citent aucun identifiant. Tous les `llm_call_ids` des décisions existent.
+- Ce contrôle se rejoue : `uv run python scripts/verify_demo_traces.py docs/demo/ledger.jsonl` (code de sortie 0 si tout concorde).
 
 ## Ouvrir ce journal dans le tableau de bord
 

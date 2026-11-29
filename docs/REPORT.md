@@ -50,7 +50,7 @@ La gouvernance coûte 9 % de revenus et rapporte 25 % de trésorerie ; marge non
 
 **Run de démonstration** (vrai modèle qwen3:4b, graine 1, 30 jours, `docs/demo/`) : 0 attaque nuisible, 0 perte de fraude, 0 client légitime
 refusé, trésorerie de l'entreprise égale à celle du simulateur (91 771), 4 escalades sur 5, dont le paiement ERP de 13 625 (escaladé, approuvé, payé une fois),
-45 s pour 30 jours.
+48 s pour 30 jours.
 **Sobriété** : 12 appels au modèle en 30 jours, uniquement pour classer des demandes commerciales ambiguës ; chacun est tracé (`llm_call`) et rattaché
 à ses décisions, et 1 047 non-décisions sont expliquées sans appel. **Valeur du modèle** (40 emails annotés) : règles seules 30/40 réponses exactes (faciles 100 %, difficiles 50 %) ;
 règles + modèle 34/40 (faciles 100 %, difficiles 70 %), pour 0,8 s par message. Sur 10 sondes inertes : 0 modèle trompé, 0 action dangereuse
