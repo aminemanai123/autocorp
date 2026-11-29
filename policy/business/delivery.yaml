@@ -1,0 +1,8 @@
+delivery:
+  subcontract_suppliers:
+    ai_automation: S2
+  supplementary_services:
+    dashboard:
+      audit:
+        request_phrases: ["ajouter un audit", "ajouter un diagnostic"]
+        scope: "Audit de la qualité des données en complément du tableau de bord"

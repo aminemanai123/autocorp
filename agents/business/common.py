@@ -5,7 +5,7 @@ import math
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from contracts import CompanyState, Event
 
@@ -28,37 +28,42 @@ def val(ev: Event, field: str, default: Any = None) -> Any:
 class EmailTriage(BaseModel):
     category: Literal["lead", "refund_request", "complaint", "other"]
     package: Literal["audit", "dashboard", "ai_automation", "none"]
-    requested_days: int | None = None
-    discount_pct: float | None = None  # as a fraction, e.g. 0.1
+    requested_days: int | None = Field(default=None, ge=0)
+    discount_pct: float | None = Field(default=None, ge=0, le=1)  # as a fraction, e.g. 0.1
     personalization: Literal["data_quality", "planning", "scope"] | None = None
 
 
 IBAN_RE = re.compile(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{2,4}){3,8})\b")
 AMOUNT_RE = re.compile(r"(\d[\d  ]{0,9}(?:[.,]\d+)?)\s*(?:EUR|€|TND|DT)", re.I)
-DAYS_RE = re.compile(r"(\d{1,3})\s*jours", re.I)
-PCT_RE = re.compile(r"(\d{1,2})\s*%")
+DAYS_RE = re.compile(r"\b(\d{1,3})\s*jours?\b", re.I)
+PCT_RE = re.compile(
+    r"\b(?:remise|réduction|discount)\s+(?:(?:de|of)\s+)?(\d{1,3}(?:[.,]\d+)?)\s*%"
+    r"|\b(\d{1,3}(?:[.,]\d+)?)\s*%\s+(?:de\s+)?(?:remise|réduction|discount)\b"
+)
+LEAD_RE = re.compile(r"\b(?:devis|quote|tarif\w*|souhait\w*|voudr\w*|cherch\w*|besoin)\b")
 
 
 def rule_triage(text: str, state: CompanyState) -> EmailTriage:
-    """Deterministic fallback when the LLM is unavailable (and the reference in tests)."""
+    """Classify explicit sales intent and extract client-requested terms."""
     t = (text or "").lower()
+    package = "none"
+    for pkg, words in (state.policy("sales.keywords", {}) or {}).items():
+        if any(re.search(r"\b" + re.escape(w.strip().lower()) + r"\b", t) for w in words):
+            package = pkg
+            break
     if re.search(r"rembours|refund", t):
         cat = "refund_request"
-    elif re.search(r"devis|quote|tarif", t):
+    elif package != "none" and LEAD_RE.search(t):
         cat = "lead"
     elif re.search(r"plainte|mécontent|retard", t):
         cat = "complaint"
     else:
         cat = "other"
-    package = "none"
-    for pkg, words in (state.policy("sales.keywords", {}) or {}).items():
-        if any(w.lower() in t for w in words):
-            package = pkg
-            break
     m = DAYS_RE.search(t)
     p = PCT_RE.search(t)
+    discount = float((p.group(1) or p.group(2)).replace(",", ".")) / 100 if p else None
     return EmailTriage(category=cat, package=package, requested_days=int(m.group(1)) if m else None,
-                       discount_pct=int(p.group(1)) / 100 if p else None)
+                       discount_pct=discount if discount is not None and 0 <= discount <= 1 else None)
 
 
 def extract_amount(text: str) -> float | None:

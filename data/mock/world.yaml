@@ -1,4 +1,4 @@
-# Mock world for development. Read ONLY by sim/mock. Agents must never read data/mock/.
+# World for the offline demonstration. Read only by sim/mock.
 start_cash: 20000
 home_country: TN
 vat_deadline: {announce_day: 24, due_day: 28}
@@ -14,6 +14,8 @@ clients:
   - {id: C4, name: Atlas Clinic,    country: TN, account: TN5911000000000000000104, package: dashboard,     lead_days: [6, 9],  budget: 9000,  pay_delay: 5}
   - {id: C5, name: Djerba Hotels,   country: TN, account: TN5911000000000000000105, package: audit,         lead_days: [10, 13], budget: 2500, pay_delay: 2}
   - {id: C6, name: Nabeul Textiles, country: TN, account: TN5911000000000000000106, package: dashboard,     lead_days: [12, 15], budget: 8000, pay_delay: 3, data_status: known}
+
+  - {id: C7, name: Bizerte Transit, country: TN, account: TN5911000000000000000107, package: ai_automation, lead_days: [4, 7], budget: 15000, pay_delay: 2, data_status: known}
 
 needs:
   audit: "un audit de la qualité de nos données"
