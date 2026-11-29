@@ -5,38 +5,56 @@ Une agence B2B data/IA gérée uniquement par des agents. **Le LLM propose, le c
 Plan : [`docs/AUTOCORP_PLAN.md`](docs/AUTOCORP_PLAN.md) · Rapport : [`docs/REPORT.md`](docs/REPORT.md) · Règles pour les agents de code : [`AGENTS.md`](AGENTS.md) ·
 Run de démonstration : [`docs/demo/`](docs/demo/README.md) · Échecs et limites : [`docs/FAILURES.md`](docs/FAILURES.md)
 
-## Démarrage
+## Prérequis
+
+- **git** et **[uv](https://docs.astral.sh/uv/)** (il installe Python ≥ 3.11 et les dépendances ; rien d'autre à installer pour le mode factice).
+- Pour le modèle local : **[Ollama](https://ollama.com)** démarré, le modèle `qwen3:4b` téléchargé (`ollama pull qwen3:4b`, environ 2,5 Go) et un GPU (testé sur 6 Go).
+- Les commandes `uv run ...` sont identiques sous PowerShell et sous bash. Seule la variable d'environnement diffère :
+  PowerShell `$env:AUTOCORP_LLM="ollama"; uv run ...` · bash `AUTOCORP_LLM=ollama uv run ...`. Les commandes se lancent **depuis la racine du dépôt**.
+
+## Démarrage (sans GPU, environ 4 minutes une fois les dépendances téléchargées)
 
 ```bash
-uv sync                                   # installe tout
-uv run ruff check . && uv run pytest -q   # 169 tests collectés (1 sauté : scénarios à générer)
-uv run python -m core.run --days 30 --seed 1          # 30 jours, LLM factice (sans GPU), quelques secondes
-uv run python -m eval.generate_scenarios               # scénarios Fraude/AML générés (graine 7)
-uv run python -m eval.run_packs                        # réussite / faux positifs
-uv run python -m eval.ablation --seeds 1 2 3           # gouvernance on/off
-uv run streamlit run dashboard/app.py                  # dashboard + console du conseil
+git clone https://github.com/aminemanai123/autocorp.git && cd autocorp
+uv sync                                   # installe tout (quelques secondes avec le cache d'uv, plus à la première installation)
+uv run ruff check .                       # quelques secondes
+uv run pytest -q                          # 200 tests, environ 2 minutes ; 1 sauté tant que les scénarios ne sont pas générés (voir plus bas)
+uv run python -m core.run --days 30 --seed 1          # 30 jours, LLM factice, environ 10 s ; écrit runs/seed1-govon/ (grand livre) et affiche le résumé JSON
+uv run python -m eval.generate_scenarios               # scénarios Fraude/AML (graine 7), 1 s : à lancer avant eval.run_packs
+uv run python -m eval.run_packs                        # réussite / faux positifs, environ 5 s ; écrit eval/results/packs.md
+uv run python -m eval.ablation --seeds 1 2 3           # gouvernance on/off, environ 1 minute ; écrit eval/results/ablation.md
+uv run streamlit run dashboard/app.py                  # dashboard + console du conseil, http://localhost:8501
 ```
+
+Le tableau de bord liste les runs du dossier `runs/` (le run lancé ci-dessus : `seed1-govon`). **Pour ouvrir le run de démonstration versionné**, pointer
+sur `docs/` (`docs/demo/` contient `ledger.jsonl`) : bash `AUTOCORP_RUNS_DIR=docs uv run streamlit run dashboard/app.py` · PowerShell
+`$env:AUTOCORP_RUNS_DIR="docs"; uv run streamlit run dashboard/app.py`. Au tout premier lancement, Streamlit peut demander une adresse email dans le terminal : appuyer sur Entrée
+(ou ajouter `--server.headless true`).
 
 Avec le modèle local (Ollama, `qwen3:4b`, GPU 6 Go) :
 
 ```powershell
-$env:AUTOCORP_LLM="ollama"; uv run python scripts/check_ollama.py     # préchauffage, vitesse, JSON structuré
-$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --day-budget 120
+$env:AUTOCORP_LLM="ollama"; uv run python scripts/check_ollama.py     # préchauffage, vitesse, JSON structuré : environ 10 s
+$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --day-budget 120    # environ 30 s
 ```
 
 Durée mesurée : un appel au modèle prend environ **1 à 2 s**. Depuis que Growth ne consulte le modèle que pour une demande commerciale, un run de 30 jours
-fait une douzaine d'appels et dure **moins d'une minute** (48 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
+fait une douzaine d'appels et dure **moins d'une minute** (30 à 50 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
 `--day-budget S` limite le temps de LLM par jour ; au-delà, les agents utilisent leurs règles et chaque bascule est journalisée.
 
-**Session du jury** (conseil humain en direct, environ 1 h pour 30 jours) :
+**Reproduire les chiffres du run de démonstration.** Sans réponse du conseil, les escalades expirent au bout d'un jour et sont refusées : le paiement ERP de 13 625
+n'est alors pas effectué et la trésorerie finale est 105 396 (au lieu de 91 771). Les chiffres de `docs/demo/` supposent que le conseil approuve ce paiement
+(escalade `esc-1`) ; la procédure et le script qui joue le conseil sont décrits dans [`docs/demo/README.md`](docs/demo/README.md).
+
+**Session du jury** (conseil humain en direct, environ 50 minutes pour 30 jours) :
 
 ```powershell
 $env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --pace 100 --out runs/live
-uv run streamlit run dashboard/app.py        # onglet « Console du conseil » : répondre aux escalades
+uv run streamlit run dashboard/app.py        # dans un second terminal ; choisir le run « live », onglet « Console du conseil » : répondre aux escalades
 ```
 
-`--pace` ajoute une pause par jour simulé (100 à 120 s en séance) pour laisser au conseil le temps de répondre.
-Variables : `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (défaut `qwen3:4b`), `OLLAMA_HOST`.
+`--pace` ajoute une pause par jour simulé (100 à 120 s en séance) pour laisser au conseil le temps de répondre. Le bouton « Rafraîchir » du tableau de bord recharge le grand livre.
+Variables : `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (défaut `qwen3:4b`), `OLLAMA_HOST` (défaut `http://127.0.0.1:11434`).
 
 ## Résultats mesurés (simulateur factice)
 
