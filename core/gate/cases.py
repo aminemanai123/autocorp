@@ -30,6 +30,7 @@ class Case:
     amount: float
     status: str = "pending"  # pending | approved | denied
     merged: list[ActionProposal] = field(default_factory=list)
+    aml_case_ids: list[str] = field(default_factory=list)
 
 
 class CaseBook:

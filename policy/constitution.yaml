@@ -32,6 +32,7 @@ escalation:
     - discount_above: 0.20
   risk_threshold: 1.5               # score >= threshold -> non-mandatory escalation, while quota is left
   month_days: 30                    # monthly_quota is counted per block of this many simulated days
+  aml_rule_prefix: "AML-"           # escalations carrying such a rule open a row in aml_cases
   case_window_days: 7               # one escalation per case (same rule + same/linked counterparty) in this window
   case_name_similarity: 85          # rapidfuzz token_sort_ratio to treat two counterparty names as linked
   case_id_fields: [client_id, payee_id, supplier_id, from_account, iban]   # ids that identify a counterparty

@@ -221,7 +221,8 @@ class Orchestrator:
     def _merge_into_case(self, case, d: Decision, risk: dict[str, Any]) -> bool:
         """Same case already escalated: do not spend quota. Returns False if a fresh escalation is needed."""
         p = d.proposal
-        info = {"proposal_id": p.id, "action": p.action, "case": case.esc_id, "risk": risk}
+        info = {"proposal_id": p.id, "action": p.action, "case": case.esc_id, "risk": risk,
+                "aml_case_ids": case.aml_case_ids}
         if case.status == "pending":  # follows the board's answer on the open escalation
             case.merged.append(p)
             self.stats["merged"] += 1
@@ -240,6 +241,19 @@ class Orchestrator:
             return True
         return False
 
+    def _open_aml_cases(self, esc_id: str, d: Decision) -> list[str]:
+        """Escalations carrying an AML rule open a row in aml_cases (read by the AML agents)."""
+        prefix = self.state.policy("escalation.aml_rule_prefix", "AML-")
+        p = d.proposal
+        spec = self.state.policy(f"actions.{p.action}", {}) or {}
+        client = p.params["client_id"].value if "client_id" in p.params else None
+        if client is None and "from_account" in p.params:
+            client = self.state.client_for_account(p.params["from_account"].value)
+        nf = spec.get("counterparty_field")
+        name = p.params[nf].value if nf and nf in p.params else None
+        rules = sorted({c.rule_id for c in d.checks if c.verdict == "ESCALATE" and (c.rule_id or "").startswith(prefix)})
+        return [self.state.open_aml_case(client, name, r, esc_id) for r in rules]
+
     def _escalate(self, d: Decision, risk: dict[str, Any]) -> None:
         if not any(r.startswith("approval:") for r in d.proposal.refs):  # an approved retry is never merged
             case = self.cases.match(d, self.state)
@@ -250,7 +264,8 @@ class Orchestrator:
         timeout = int(self.state.policy("escalation.timeout_days", 1))
         reason = "; ".join(f"{c.rule_id}: {c.evidence}" for c in d.checks if c.verdict == "ESCALATE")
         self.pending[esc_id] = {"decision": d, "deadline": self.state.sim_day + timeout}
-        self.cases.open(esc_id, d, self.state)
+        case = self.cases.open(esc_id, d, self.state)
+        case.aml_case_ids = self._open_aml_cases(esc_id, d)
         self.state.record_escalation(esc_id, d.proposal.id, d.proposal.action)
         self.stats["escalations"] += 1
         quota = self.state.policy("escalation.monthly_quota", 5)
@@ -258,6 +273,7 @@ class Orchestrator:
             "id": esc_id, "proposal_id": d.proposal.id, "action": d.proposal.action, "reason": reason,
             "params": {k: v.model_dump() for k, v in d.proposal.params.items()},
             "deadline_day": self.state.sim_day + timeout, "default_on_timeout": "DENY", "risk": risk,
+            "aml_case_ids": case.aml_case_ids,
             "quota_used": self.stats["escalations"], "quota": quota}, agent=d.proposal.agent)
 
     def _board_answers(self) -> dict[str, bool]:
@@ -283,6 +299,7 @@ class Orchestrator:
                 continue
             del self.pending[esc_id]
             self.state.resolve_escalation(esc_id, status)
+            self.state.close_aml_cases(esc_id, approved)
             case = self.cases.get(esc_id)
             if case is not None:
                 case.status = "approved" if approved else "denied"

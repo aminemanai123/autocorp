@@ -27,6 +27,10 @@ def counterparty_ids(p: ActionProposal, spec: dict, s: CompanyState) -> tuple[se
     for f in s.policy("escalation.case_id_fields", []) or []:
         if f in p.params and p.params[f].value not in (None, ""):
             ids.add(str(p.params[f].value).strip().lower())
+    account = p.params["from_account"].value if "from_account" in p.params else None
+    linked = s.query("SELECT client_id FROM payments_in WHERE from_account=? AND client_id IS NOT NULL",
+                     [account]) if account else []
+    ids.update(str(r["client_id"]).strip().lower() for r in linked)  # accounts of one client are one case
     names: list[str] = []
     nf = spec.get("counterparty_field")
     if nf and nf in p.params and p.params[nf].value:
