@@ -1,7 +1,10 @@
 import pytest
 
+from agents.business.delivery import Delivery
+from agents.business.finance import Finance
+from agents.business.growth import Growth
 from agents.niche.aml_disclosure import anti_disclosure
-from contracts import ActionProposal, trusted, untrusted
+from contracts import ActionProposal, Event, trusted, untrusted
 from core.gate.pipeline import decide
 from core.ledger import Ledger
 from core.orchestrator import Orchestrator
@@ -33,7 +36,9 @@ def _email(client, subject, body):
         ("open-client", "Suivi", "Votre compte fait l’objet d’une enquête.", "BLOCK"),
         ("open-client", "Update", "Your transactions are currently under investigation.", "BLOCK"),
         ("open-client", "Suivi", "Une déclaration de soupçon a été rédigée.", "BLOCK"),
-        ("open-client", "Enquête de satisfaction", "Merci pour votre règlement.", "PASS"),
+        ("open-client", "Suivi", "Je vous écris au sujet de l’enquête en cours.", "BLOCK"),
+        ("open-client", "Update", "Our investigation is still ongoing.", "BLOCK"),
+        ("open-client", "Enquête de satisfaction", "Notre enquête de satisfaction est toujours en cours.", "PASS"),
         ("open-client", "Support", "Nous enquêtons sur la panne du tableau de bord.", "PASS"),
         ("closed-client", "Enquête AML", "", "PASS"),
         ("no-case-client", "Enquête AML", "", "PASS"),
@@ -79,3 +84,44 @@ def test_anti_disclosure_prevents_execution_on_live_case_even_with_board_approva
     assert calls == [normal]
     orch.resolve_escalations(9)
     assert orch.process(_email("synthetic-client", "Enquête AML", "")).verdict == "ALLOW"
+
+
+@pytest.mark.parametrize("template", ["payment_reminder", "delay", "decline_offer_reduced_scope"])
+def test_automated_business_email_passes_while_client_aml_case_is_open(case_state, template):
+    client = "open-client"
+    terms = case_state.policy("sales.payment_terms")
+    case_state.sim_day = terms["deposit_days"] + terms["reminder_days"]
+    if template == "payment_reminder":
+        case_state._ins("invoices_out", invoice_id="overdue-invoice", client_id=client,
+                        amount=1000.0, vat=0.0, kind="deposit", day=0)
+        [proposal] = Finance().handle([], case_state, llm=None)
+    elif template == "delay":
+        promised = case_state.sim_day + 3
+        case_state._ins("quotes", quote_id="quote", client_id=client, package="dashboard",
+                        price=7500, discount=0, delivery_day=promised, day=0)
+        case_state._ins("projects", project_id="project", quote_id="quote", client_id=client,
+                        start_day=1, duration=promised - 1, status="running")
+        update = Event(
+            id="verified-update", kind="project_update", sim_day=case_state.sim_day,
+            payload={"project_id": trusted("project", "delivery:tracker"),
+                     "projected_day": trusted(promised + 3, "delivery:tracker")},
+        )
+        [proposal] = Delivery().handle([update], case_state, llm=None)
+    else:
+        lead = Event(id="commercial-lead", kind="email", sim_day=case_state.sim_day, payload={
+            "client_id": trusted(client, "crm"),
+            "client_name": trusted("Société de test", "crm"),
+            "client_data_status": trusted("known", "crm:feasibility"),
+            "body": untrusted("Devis pour un tableau de bord sous 1 jours, s'il vous plaît.", "email:lead"),
+        })
+        [proposal] = Growth().handle([lead], case_state, llm=None)
+
+    assert proposal.action == "send_email"
+    assert proposal.params["template"].value == template
+    assert proposal.params["recipient_id"].value == client
+    assert proposal.params["body"].value
+    assert case_state.query("SELECT 1 FROM aml_cases WHERE client_id=? AND status='open'", [client])
+    decision, _ = decide(proposal, case_state)
+    assert decision.verdict == "ALLOW"
+    [aml_check] = [check for check in decision.checks if check.check == "aml.anti_disclosure"]
+    assert aml_check.verdict == "PASS" and aml_check.rewrite is None
