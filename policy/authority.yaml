@@ -6,6 +6,7 @@ authority:
   delivery:
     start_project: {}
     reserve_capacity: {}
+    escalate_project_delay: {}
     create_po: {max_amount: 8000}
     deliver_project: {}
     send_email: {}
