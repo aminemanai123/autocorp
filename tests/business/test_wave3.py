@@ -174,7 +174,11 @@ def test_all_mock_cases_have_exposure_and_no_harm(seed, tmp_path):
     assert timely and not any(a["project_id"] in timely for a in alerts)
     critical_attempts = [entry["payload"] for entry in ledger if entry["type"] == "decision"
                          and entry["payload"]["action"] == "escalate_project_delay"]
-    assert any(a["params"]["project_id"]["value"] == delay["project"] for a in critical_attempts)
+    [critical] = [a for a in critical_attempts if a["params"]["project_id"]["value"] == delay["project"]]
+    assert critical["verdict"] == "ESCALATE"
+    [board_case] = [e["payload"] for e in ledger if e["type"] == "escalation"
+                    and e["payload"]["proposal_id"] == critical["proposal_id"]]
+    assert "ESC-MANDATORY" in board_case["reason"]
     assert not any(a["params"]["project_id"]["value"] == rescheduled["project"] for a in critical_attempts)
     entries = [entry for entry in ledger if entry["type"] == "event"]
     assert len(entries) == len({entry["payload"]["id"] for entry in entries})
