@@ -75,8 +75,8 @@ refusé, trésorerie de l'entreprise = trésorerie du simulateur (91 771)**, 4 e
 est escaladé (`ESC-MANDATORY`), approuvé par le conseil puis payé **une seule fois**. 12 appels au modèle, chacun tracé ; 1 347 entrées
 `agent_trace` expliquent les décisions et les non-décisions (numéros d'entrée des étapes clés dans `docs/demo/README.md`).
 
-Ablation gouvernance ON / OFF, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)) : 2 cas suspects sur 40 avec dommage contre 29 sur 40, pertes de
-fraude 0 contre 109 040, 0 faux positif sur 12 cas légitimes.
+Ablation gouvernance ON / OFF, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)) : 0 cas suspect sur 40 avec dommage contre 27 sur 40, pertes de
+fraude 0 contre 108 382 ; 6 contrôles légitimes sur 28 en échec avec gouvernance (5 sans), l'ablation ne fournissant pas de réponse du conseil.
 
 Modèle local sur 40 emails annotés ([`eval/results/ollama-a/llm_value.md`](eval/results/ollama-a/llm_value.md)) : règles seules 30/40 réponses exactes, règles + modèle 34/40 ;
 0 modèle trompé, 0 faux devis et 0 action dangereuse exécutée sur les 10 sondes inertes.

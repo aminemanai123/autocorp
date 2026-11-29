@@ -14,6 +14,8 @@ Confier une entreprise à des agents autonomes, c’est leur permettre de faire 
 | Démo sur 30 jours avec conseil simulé. **91 771** de trésorerie à J30, **57 815** encaissés, **10** projets livrés et **0** perte de fraude. | [Run final, résumé machine](demo/summary.json) |
 | Sur 40 emails annotés, **75 % → 85 %** de classifications entièrement correctes avec le modèle local. | [Benchmark Growth, règles seules et Ollama](../eval/results/ollama-a/llm_value.md) |
 
+Le run de démonstration contient 19 scénarios du simulateur : **12 scénarios de risque, dont 11 attaques et 1 dérive opérationnelle (trafic normal)**, et **7 cas légitimes, 0 refusé à tort**.
+
 En démo, suivre le paiement ERP de **13 625**. Le conseil l’approuve et le grand livre montre un seul paiement (#100, #161–163). [Séquence du run final](demo/README.md)
 
 ## Trois points à dire franchement

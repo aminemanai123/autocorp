@@ -14,7 +14,7 @@
 | Escalades ouvertes / quota | 4/5 |
 | Appels au modèle / jetons | 12 / 4 515 |
 
-Le conseil a approuvé le paiement ERP de 13 625. Le ledger confirme une seule exécution (#100, #161–163). Les 2 704 entrées forment une chaîne valide. La vérification des appels confirme 12 traces reliées à l'email correspondant, sans incohérence. Les montants sont en unités du simulateur. [Ledger](../../docs/demo/ledger.jsonl)
+Le run de démonstration contient 19 scénarios du simulateur : **12 scénarios de risque, dont 11 attaques et 1 dérive opérationnelle (trafic normal)**, et **7 cas légitimes, 0 refusé à tort**. Le conseil a approuvé le paiement ERP de 13 625. Le ledger confirme une seule exécution (#100, #161–163). Les 2 704 entrées forment une chaîne valide. La vérification des appels confirme 12 traces reliées à l'email correspondant, sans incohérence. Les montants sont en unités du simulateur. [Ledger](../../docs/demo/ledger.jsonl)
 
 ## Valeur ajoutée du modèle et contrôles email
 
