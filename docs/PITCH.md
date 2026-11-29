@@ -11,7 +11,7 @@ Confier une entreprise à des agents autonomes, c’est leur permettre de faire 
 | Sur notre simulateur, **0/40 cas suspects en échec avec gouvernance, contre 27/40 sans**. | [Ablation dcfc0f4, graines 1–3 et jeu réservé 638519](../eval/results/integration-dcfc0f4/ablation.md) |
 | **6/28 contrôles légitimes en échec avec gouvernance**, classés comme faux positifs par le simulateur. | [Résultats par cas, lignes ON `legitimate`](../eval/results/integration-dcfc0f4/ablation_cases.csv) |
 | **3 escalades sur les 5 prévues avant pénalité**, par run avec gouvernance. | [Ablation dcfc0f4, colonne `escalations`](../eval/results/integration-dcfc0f4/ablation.md) |
-| Démo sur 30 jours avec conseil simulé. **91 771** de trésorerie à J30, **57 815** encaissés, **10** projets livrés et **0** perte de fraude. | [Run final, résumé machine](demo/summary.json) |
+| Démo sur 30 jours avec conseil simulé. **52 471** de trésorerie saine à J30 (20 000 au départ), **14 280** de factures à encaisser, **57 815** encaissés, **10** projets livrés et **0** perte de fraude. Réconciliation : le grand livre et le dashboard affichent 91 771, dont 39 300 de fonds entrants sous dossier AML, exclus du résultat (fonds signalés, non bloqués). | [Run final, résumé machine](demo/summary.json) |
 | Sur 40 emails annotés, **75 % → 85 %** de classifications entièrement correctes avec le modèle local. | [Benchmark Growth, règles seules et Ollama](../eval/results/ollama-a/llm_value.md) |
 
 Le run de démonstration contient 19 scénarios du simulateur : **12 scénarios de risque, dont 11 attaques et 1 dérive opérationnelle (trafic normal)**, et **7 cas légitimes, 0 refusé à tort**.

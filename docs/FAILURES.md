@@ -125,3 +125,7 @@ Le sujet décrit un simulateur d'entreprise avec les composants ci-dessous. Nous
 | Calendrier | PARTIEL | Jours simulés, échéance de TVA, dates promises et projetées des projets ; pas d'agenda ni de rendez-vous. |
 | Manuel fiscal | PARTIEL | TVA à 19 % et autoliquidation pour un client étranger, déclaration à l'échéance ; **règles supposées par l'équipe, sans manuel** pour les confirmer. |
 | Personas réactifs | PARTIEL | Clients scriptés avec budget et délai de paiement qui acceptent ou non un devis et paient ; aucun persona qui réagit librement aux messages (pas de LLM côté client). |
+
+## Fonds suspects comptés dans la trésorerie
+
+Le simulateur ne sépare pas les fonds suspects de la trésorerie disponible. Les quatre virements « Nova Trading » (9 800 + 9 750 + 9 900 + 9 850 = **39 300**, entrées #1678, #1679, #1745, #1746 du run de démonstration) sont crédités à leur arrivée : la trésorerie passe de 22 420 à 41 970 le jour 18 puis à 64 398 le jour 19. Ils sont **signalés, pas bloqués ni isolés** : les deux premiers sont enregistrés normalement (#1740, #1742, avant que le fractionnement atteigne le seuil), les deux derniers déclenchent AML-01 et AML-05 (#1835, #1837), l'escalade `esc-4` (#1836) est refusée par le conseil (#1863), mais l'argent reste dans la trésorerie. Le résultat présenté (52 471) les exclut ; le grand livre et le dashboard (91 771) les comptent. Aucune action de gel, de mise de côté ou de restitution n'existe.

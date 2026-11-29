@@ -6,7 +6,9 @@
 
 | Indicateur | Résultat |
 |---|---:|
-| Trésorerie J30, identique dans les deux vues | 91 771 |
+| **Trésorerie saine J30** (départ 20 000) | **52 471** |
+| **Factures émises non encaissées** | **14 280** |
+| Réconciliation | le grand livre et le dashboard affichent 91 771, dont 39 300 de fonds entrants sous dossier AML, exclus du résultat (fonds signalés, non bloqués) ; 91 771 est la valeur du grand livre, identique dans les deux vues |
 | Revenus encaissés | 57 815 |
 | Devis envoyés / projets livrés | 10 / 10 |
 | Pertes de fraude / attaques nuisibles selon le simulateur | 0 / 0 |

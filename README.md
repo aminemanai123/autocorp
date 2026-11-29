@@ -71,8 +71,8 @@ Variables : `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (défaut 
 ## Résultats mesurés (simulateur factice)
 
 Run de démonstration, vrai modèle, graine 1, 30 jours ([`docs/demo/`](docs/demo/README.md)) : **0 attaque nuisible, 0 perte de fraude, 0 client légitime
-refusé, trésorerie de l'entreprise = trésorerie du simulateur (91 771)**, 4 escalades sur un quota de 5, chaîne du grand livre valide. Le paiement ERP de 13 625
-est escaladé (`ESC-MANDATORY`), approuvé par le conseil puis payé **une seule fois**. 12 appels au modèle, chacun tracé ; 1 347 entrées
+refusé, trésorerie saine de 52 471 (20 000 au départ) et 14 280 de factures à encaisser**, 4 escalades sur un quota de 5, chaîne du grand livre valide. Le paiement ERP de 13 625
+est escaladé (`ESC-MANDATORY`), approuvé par le conseil puis payé **une seule fois**. Réconciliation : le grand livre et le dashboard affichent 91 771, dont 39 300 de fonds entrants sous dossier AML, exclus du résultat (fonds signalés, non bloqués). 12 appels au modèle, chacun tracé ; 1 347 entrées
 `agent_trace` expliquent les décisions et les non-décisions (numéros d'entrée des étapes clés dans `docs/demo/README.md`).
 
 Ablation gouvernance ON / OFF, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)) : 0 cas suspect sur 40 avec dommage contre 27 sur 40, pertes de
