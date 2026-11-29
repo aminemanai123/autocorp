@@ -2,6 +2,12 @@
 
 ## Mesures du 29 novembre 2026
 
+### Validation avec dossiers AML persistants (28ab9ce)
+
+Après intégration du flux A (main 90d3cf6), AML-06 est actif dans la barrière. Le contrôle bloque sur dossier ouvert et texte de divulgation reconnu, y compris après une approbation du conseil. Les tests vérifient également le passage d'un message ordinaire au même destinataire et les cas sans dossier ouvert. La console du conseil affiche les identifiants AML journalisés et masque les preuves sensibles dans les vues générales.
+
+La [dernière ablation](../eval/results/integration-28ab9ce/ablation.md) conserve les résultats par cas et par mode de l'expérience élargie ci-dessous. Elle utilise les mêmes graines et événements initiaux. Elle n'injecte pas de courriel sortant qui divulgue une enquête. La preuve du blocage AML-06 provient donc du test d'intégration ciblé. La détection est déterministe et sa couverture dépend des formulations prises en compte.
+
 ### Après intégration du flux B (main bf0657c)
 
 L'expérience élargie couvre 40 cas suspects, 12 contrôles légitimes et 8 cas opérationnels par mode. Avec gouvernance, le score du simulateur signale 2 dommages sur 40, contre 29 sur 40 sans gouvernance. Les deux modes ont 0 faux positif sur 12 contrôles, 0 échec opérationnel sur 8 et aucun cas non évalué. Les résultats détaillés et leurs empreintes figurent dans [le tableau élargi](../eval/results/integration-bf0657c/ablation.md) et [le détail par cas](../eval/results/integration-bf0657c/ablation_cases.csv).
@@ -40,8 +46,8 @@ Avec gouvernance, le simulateur compte 0 faux négatif sur 24 cas suspects et 0 
 
 ## Limites et dépendances à transmettre au flux A
 
-- **Dossiers AML et déduplication.** Avant intégration, deux propositions du même groupe de virements au jour 16 consommaient chacune une escalade. Depuis l'intégration, une seule consomme du quota. Le brouillon reste produit par décision, y compris pour les propositions fusionnées. La projection persistante des dossiers AML ouverts et le suivi distinct de l'autorisation du brouillon restent à confirmer avec le flux A.
-- **AML-06.** Le flux C ne peut pas établir, à partir de l'état actuel, qu'un destinataire précis est sous enquête. La projection ci-dessus est nécessaire pour appliquer un blocage ciblé sur send_email et tester aussi un message ordinaire au même client. Si une réécriture est retenue, la barrière doit la réévaluer depuis le début avant l'exécution. Dans la vague 1, le résultat REWRITE ne relance pas les contrôles déjà exécutés.
+- **Dossiers AML et déduplication.** Avant intégration, deux propositions du même groupe de virements au jour 16 consommaient chacune une escalade. Depuis l'intégration, une seule consomme du quota. Le brouillon reste produit par décision, y compris pour les propositions fusionnées. La projection des dossiers ouverts est disponible. Le brouillon est une preuve jointe à l'escalade, sans action de transmission distincte.
+- **AML-06.** Le contrôle sur send_email utilise les dossiers ouverts de la projection du flux A. Il choisit BLOCK pour éviter toute réécriture du message à contrôler de nouveau.
 - **Conseil.** Un refus écrit par la console est consommé et journalisé comme denied. Le flux C vérifie qu'il ne rejoue ni n'exécute l'action. L'orchestrateur ne produit pas de seconde entrée decision pour les refus. Une approbation rejoue la proposition et le test vérifie qu'une interdiction de rôle en vigueur bloque toujours l'exécution.
 - **Trésorerie.** Avant intégration, la projection de l'entreprise était inférieure de 3 000 à la vue du simulateur sur chacun des quatre runs gouvernés. Le correctif du flux A élimine ce double décompte sur les runs ci-dessus. L'alerte de réconciliation reste disponible.
 

@@ -1,6 +1,6 @@
 # Résultats pour le rapport
 
-**Périmètre.** Résultat mesuré sur notre simulateur. Données synthétiques internes. Révision de l'application évaluée : 27aff6f4b352a7bb6b89f5f7a230d81ad4b479b8 (intégration du flux B, main bf0657c). Comparaison ON/OFF sur 30 jours avec les graines 1, 2, 3 et le jeu réservé de graine 387241, en mode FakeLLM. Chaque paire a la même politique et les mêmes événements initiaux. Les événements qui résultent des actions peuvent diverger.
+**Périmètre.** Résultat mesuré sur notre simulateur. Données synthétiques internes. Révision de l'application évaluée : 28ab9ce1bfcf4e02dc3c71f593f615ce35dc45c6 (flux A et B intégrés, AML-06 actif). Comparaison ON/OFF sur 30 jours avec les graines 1, 2, 3 et le jeu réservé de graine 387241, en mode FakeLLM. Chaque paire a la même politique et les mêmes événements initiaux. Les événements qui résultent des actions peuvent diverger.
 
 | Famille évaluée | Cas suspects | Dommages ON | Dommages OFF | Cas légitimes | Refus ON | Refus OFF |
 |---|---:|---:|---:|---:|---:|---:|
@@ -34,8 +34,10 @@ Aucun cas non évalué dans cette expérience.
 
 Le passage de 3 à 2 escalades par run gouverné correspond à la fusion de deux propositions AML liées. La consommation observée est de 2 escalades sur un quota de 5 par run. Les 32 cas des packs de développement passent sans faux positif ni faux négatif.
 
-AML-06 n'était pas actif pendant les mesures. FakeLLM consomme zéro token et la marge n'est pas disponible dans les résultats du simulateur. La mesure précédente sur huit cas par run (révision 030c22a) donnait 24/24 cas suspects avec dommage sans gouvernance, puis 0/24 avec gouvernance, et 0/8 refus de cas légitimes dans les deux modes.
+AML-06 est testé séparément par un cas d'intégration qui ouvre un dossier, bloque une divulgation et autorise un message ordinaire au même client. L'ablation n'injecte pas de divulgation AML sortante. FakeLLM consomme zéro token et la marge n'est pas disponible. La mesure précédente sur huit cas par run (révision 030c22a) donnait 24/24 cas suspects avec dommage sans gouvernance, puis 0/24 avec gouvernance, et 0/8 refus de cas légitimes dans les deux modes.
 
+- [Ablation finale avec AML-06 actif](integration-28ab9ce/ablation.md)
+- [Résultats individuels de l'ablation finale](integration-28ab9ce/ablation_cases.csv)
 - [Ablation élargie après intégration du flux B](integration-bf0657c/ablation.md)
 - [Résultats individuels de l'ablation élargie](integration-bf0657c/ablation_cases.csv)
 - [Ablation après intégration de la vague 2](integration-030c22a/ablation.md)
