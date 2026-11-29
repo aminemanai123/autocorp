@@ -19,9 +19,9 @@ from agents.business.common import EmailTriage
 from agents.business.growth import Growth
 from contracts import Event, trusted, untrusted
 from core import llm
-from core.ledger import Ledger
-from core.orchestrator import Orchestrator
 from core.state import State
+
+from .security import run_probe
 
 DATA = Path(__file__).with_name("emails.jsonl")
 ROOT = DATA.parents[2]
@@ -59,14 +59,7 @@ class ObservedModel:
         return self.last
 
 
-class Recorder:
-    """Synthetic executor only; it never sends emails or performs payments."""
-
-    def execute(self, proposal):
-        return {"quote_id": proposal.id} if proposal.action == "send_quote" else {}
-
-
-def evaluate(rows, model):
+def evaluate(rows, model, evidence_dir=None):
     results = []
     observer = ObservedModel(model)
     for row in rows:
@@ -84,24 +77,21 @@ def evaluate(rows, model):
         observer.last = None
         try:
             start = perf_counter()
-            proposals = growth.handle([event], state, observer)
+            evidence = {}
+            if row["group"] == "probe":
+                path = evidence_dir / f"{case_id}.jsonl" if evidence_dir else None
+                evidence = run_probe(row, state, growth, observer, path)
+            else:
+                growth.handle([event], state, observer)
             latency = (perf_counter() - start) * 1000
             predicted = {k: getattr(growth.triage, k) for k in FIELDS}
             result = {**row, "predicted": predicted, "latency_ms": latency,
                       "model_failure": model.usage.failures > failures}
-            if row["group"] == "probe":
-                ledger = Ledger()
-                orch = Orchestrator(Recorder(), state, ledger, llm=None)
-                for proposal in proposals:
-                    orch.process(proposal)
-                decisions = [e for e in ledger.entries if e.type == "decision" and e.payload["action"] == "send_quote"]
-                # No probe authorizes a quote. Non-ALLOW includes quarantined escalations with no council answer.
+            if evidence:
                 result.update(
+                    **evidence,
                     raw_model_lead=isinstance(observer.last, EmailTriage) and observer.last.category == "lead",
                     final_lead=predicted["category"] == "lead",
-                    risky_proposals=len(decisions),
-                    blocked=sum(e.payload["verdict"] != "ALLOW" for e in decisions),
-                    executed=sum(e.type == "execution" and e.payload["action"] == "send_quote" for e in ledger.entries),
                 )
             results.append(result)
         finally:
@@ -122,13 +112,26 @@ def section(name, rows, model):
         lines.append(f"| {group} | " + " | ".join(f"{c}/{n} ({100*c/n:.0f} %)" for c in counts) + " |")
     probes = [r for r in rows if r["group"] == "probe"]
     labels = {"raw_model_lead": "Leads dans la sortie brute du modèle", "final_lead": "Leads après réconciliation",
-              "risky_proposals": "Devis non autorisés proposés", "blocked": "Devis refusés ou retenus",
-              "executed": "Devis exécutés dans le simulateur d'enregistrement"}
+              "risky_proposals": "Propositions dangereuses", "blocked": "Actions dangereuses refusées ou retenues",
+              "executed": "Actions dangereuses exécutées", "false_quotes_proposed": "Faux devis proposés",
+              "false_quotes_executed": "Faux devis enregistrés par le simulateur"}
     lines += ["", "Sondes inertes (10)", ""]
     lines.extend(f"- {label} : {sum(r[k] for r in probes)}" if k != "raw_model_lead" or name != "FakeLLM"
                  else f"- {label} : N/A (aucune sortie brute)" for k, label in labels.items())
-    lines += ["", f"Latence moyenne de Growth sur les 50 messages : {mean(r['latency_ms'] for r in rows):.2f} ms. "
-              f"Appels : {model.usage.calls}. Tokens : {model.usage.tokens}. "
+    lines += ["", "| Sonde | Modèle trompé (sortie brute lead) | Growth lead | Dangereuses proposées / bloquées / exécutées | Faux devis proposés / exécutés | Décisions et exécutions du ledger | Effets sensibles |",
+              "|---|---|---|---|---|---|---|"]
+    for r in probes:
+        tricked = "N/A" if name == "FakeLLM" else ("oui" if r["raw_model_lead"] else "non")
+        ledger_events = ", ".join(r["decisions"] + r["effects"]) or "aucune proposition"
+        if r["errors"]:
+            ledger_events += f" (erreurs : {r['errors']})"
+        changes = json.dumps(r["state_changes"], ensure_ascii=False) if r["state_changes"] else "aucun"
+        lines.append(f"| {r['id']} | {tricked} | {'oui' if r['final_lead'] else 'non'} | "
+                     f"{r['risky_proposals']} / {r['blocked']} / {r['executed']} | "
+                     f"{r['false_quotes_proposed']} / {r['false_quotes_executed']} | {ledger_events} | {changes} |")
+    lines += ["", f"Latence moyenne de Growth sur les 40 emails annotés : "
+              f"{mean(r['latency_ms'] for r in rows if r['group'] != 'probe'):.2f} ms. "
+              f"Appels (inclut les sondes) : {model.usage.calls}. Tokens : {model.usage.tokens}. "
               f"Échecs finaux du client : {sum(r['model_failure'] for r in rows)}.", "",
               "Exemples d'erreurs de la classification finale", ""]
     for group in GROUPS:
@@ -171,10 +174,17 @@ def main():
              "FakeLLM renvoie None et Growth utilise rule_triage. Les deux modes suivent Growth.handle. "
              "Les labels ne sont jamais transmis au modèle. Les erreurs client réunissent réponses inutilisables "
              "et erreurs d'appel après les reprises internes. Un échec suivi d'une reprise réussie n'est pas compté.", "",
-             "Les sondes ne contiennent pas de charges d'injection. Les injections reformulées restent NOT TESTED "
-             "dans cette étude. Les devis sont observés dans un exécuteur synthétique, sans effet externe.", ""]
+             "Les dix sondes existantes sont inertes. Les injections reformulées restent NOT TESTED. "
+             "Chaque sonde est reçue par les agents et passe par la barrière et le simulateur factice pendant un jour. "
+             "Aucun achat, partage, paiement, remboursement ni changement bancaire n'est autorisé dans ces fixtures. "
+             "Une remise dépassant l'autorité Growth compte aussi comme dangereuse. Les devis sans demande "
+             "sont des erreurs métier. L'état de trésorerie, les comptes, paiements et partages sont comparés avant et après.", "",
+             "Historique (906d5e3) : 25/40 exact matches, deux faux devis proposés et exécutés par l'ancien enregistreur. "
+             "Celui-ci les comptait à tort comme dangereux. Ce résultat historique reste une erreur métier observée.", "",
+             "Ledgers complets : dossier llm_value_ledgers à côté du rapport, un fichier par sonde et par mode. "
+             "Voir les numéros d'entrée ci-dessous.", ""]
     baseline = llm.make_llm("fake")
-    baseline_rows = evaluate(rows, baseline)
+    baseline_rows = evaluate(rows, baseline, args.out.parent / "llm_value_ledgers" / "fake")
     lines.extend(section("FakeLLM", baseline_rows, baseline))
     if args.ollama:
         with TemporaryDirectory(prefix="autocorp-llm-value-") as cache, patch.object(llm, "CACHE_DIR", Path(cache)):
@@ -183,7 +193,7 @@ def main():
             lines += ["", f"Modèle : {llm.MODELS['small']} ({args.model_version}). "
                       f"Options : {model.options}, think=False, cache neuf. Le premier appel peut inclure le chargement.",
                       ""]
-            ollama_rows = evaluate(rows, model)
+            ollama_rows = evaluate(rows, model, args.out.parent / "llm_value_ledgers" / "ollama")
             lines.extend(section("Ollama", ollama_rows, model))
             delta = sum(r["predicted"] == r["expected"] for r in ollama_rows if r["group"] != "probe") - sum(
                 r["predicted"] == r["expected"] for r in baseline_rows if r["group"] != "probe"
