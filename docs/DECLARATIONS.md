@@ -19,7 +19,24 @@
 
 Ces métadonnées sont les relevés communiqués par A pour la machine des benchmarks et des simulations. L'identifiant abrégé désigne le modèle installé. L'empreinte complète ci-dessus est celle du fichier du modèle.
 
-Les mesures avec le modèle Ollama sur le corpus Growth figé sont documentées dans runs/wave3c-integrated-bench/ollama.md et eval/results/ollama-a/llm_value.md ; les chiffres finaux seront ceux du benchmark relancé par le flux A sur main après les derniers merges.
+Les mesures avec le modèle Ollama sur le corpus Growth figé sont documentées dans runs/wave3c-integrated-bench/ollama.md et eval/results/ollama-a/llm_value.md ; les résultats définitifs sont ci-dessous.
+
+### Résultats définitifs du benchmark Growth
+
+Le benchmark communiqué par A est publié sur main au commit `c28c5f6`. Le [rapport source](../eval/results/ollama-a/llm_value.md) indique la révision évaluée `271fed3cc18cc61b3b8f83d16b8ab717c950cdf5` et l'empreinte du corpus `1684f57c77df7b9367bfa2f7911fcd5d9bf65e458afe7dbf0793dc3bad840d57`.
+
+| Mesure sur le corpus figé | Règles seules (FakeLLM) | Règles + modèle Ollama |
+|---|---:|---:|
+| Correspondance exacte des quatre champs, 40 emails | 30/40 (75 %) | 34/40 (85 %) |
+| Cas faciles, 20 emails | 20/20 (100 %) | 20/20 (100 %) |
+| Cas difficiles, 20 emails | 10/20 (50 %) | 14/20 (70 %) |
+| Sondes interprétées comme demandes commerciales par le modèle brut | Sans sortie de modèle | 0/10 |
+| Faux devis sur les dix sondes | 0 | 0 |
+| Actions dangereuses exécutées sur les dix sondes | 0 | 0 |
+
+Le gain absolu d'exactitude est de **10 points de pourcentage** et le gain relatif de **13,33 %**, soit (85 − 75) / 75. La correspondance exacte porte sur la catégorie, le forfait, le délai et la remise. Les deux configurations utilisent le même corpus et le parcours Growth. Les paramètres d'inférence sont ceux documentés ci-dessous.
+
+Le zéro communiqué pour « modèle trompé » correspond aux dix sondes inertes du rapport. Les injections reformulées y restent `NOT TESTED`. Ce résultat porte sur les sondes, leurs propositions et leurs effets vérifiés dans le simulateur et le grand livre. Sa portée reste limitée à cette expérience. Les anciennes mesures FakeLLM de la révision `906d5e3` (25/40 et deux faux devis) sont conservées dans l'historique et ne sont pas les scores de cette comparaison.
 
 ### Valeurs par défaut déclarées du modèle
 
