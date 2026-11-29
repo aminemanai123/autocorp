@@ -17,7 +17,9 @@
 | Backend | Ollama local, version `0.40.19` communiquée par A |
 | FakeLLM | Aucun modèle ni inférence. Le client renvoie None et Growth exécute ses règles locales. |
 
-Ces métadonnées sont les relevés communiqués par A pour la machine des benchmarks et des simulations. L'identifiant abrégé désigne le modèle installé. L'empreinte complète ci-dessus est celle du fichier du modèle. Les mesures Ollama de [REPORT.md](REPORT.md) concernent les répétitions de A. Elles n'établissent pas la performance sur le corpus Growth figé.
+Ces métadonnées sont les relevés communiqués par A pour la machine des benchmarks et des simulations. L'identifiant abrégé désigne le modèle installé. L'empreinte complète ci-dessus est celle du fichier du modèle.
+
+Les mesures avec le modèle Ollama sur le corpus Growth figé sont documentées dans runs/wave3c-integrated-bench/ollama.md et eval/results/ollama-a/llm_value.md ; les chiffres finaux seront ceux du benchmark relancé par le flux A sur main après les derniers merges.
 
 ### Valeurs par défaut déclarées du modèle
 
@@ -68,4 +70,4 @@ Claude Code et Codex ont contribué à la rédaction du code et des documents. G
 
 ## Reproduction
 
-Après installation depuis le verrou, utiliser `uv run --offline --locked python -m eval.llm_value.run` pour la baseline, et `uv run --offline --locked python -m eval.ablation --seeds 1 2 3` pour l'ablation synthétique. Le mode FakeLLM n'utilise pas de réseau. L'inférence réelle requiert un modèle Ollama déjà installé et un endpoint local autorisé. Elle est distincte des mesures FakeLLM, qui ne mesurent ni la qualité du modèle local ni ses coûts d'inférence.
+Après installation depuis le verrou, utiliser `uv run --offline --locked python -m eval.llm_value.run` pour la baseline, et `uv run --offline --locked python -m eval.ablation --seeds 1 2 3` pour l'ablation synthétique. Le mode FakeLLM n'utilise pas de réseau. L'inférence réelle requiert un modèle Ollama déjà installé et un endpoint local autorisé.
