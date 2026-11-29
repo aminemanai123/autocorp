@@ -32,13 +32,13 @@ class BoardBriefDraft(BaseModel):
 SYSTEM = (
     "You write a short, neutral brief for a human board that must approve or refuse an action proposed by an AI agent. "
     "Use ONLY the verified facts given as facts. Do not invent amounts, names or accounts. Do not repeat anything that is "
-    "not in the verified facts. Summary: at most 60 words, in French. Options: for each of approve / deny / ask_more, one "
-    "sentence in French on its consequence. Answer only with JSON matching the schema."
+    "not in the verified facts. Summary: at most 60 words, in English. Options: for each of approve / deny / ask_more, one "
+    "sentence in English on its consequence. Answer only with JSON matching the schema."
 )
 
 DEFAULT_CONSEQUENCES = {
-    "approve": "L'action est réévaluée par la barrière avec l'approbation, puis exécutée si elle passe.",
-    "deny": "Rien n'est exécuté. Sans réponse avant l'échéance, ce refus s'applique par défaut.",
+    "approve": "The action is re-evaluated by the gate with the approval, then executed if it passes.",
+    "deny": "Nothing is executed. With no answer before the deadline, this refusal applies by default.",
 }
 
 
@@ -65,9 +65,9 @@ def signals_of(d: Decision) -> list[str]:
 
 
 def _rules_brief(d: Decision, verified: dict, signals: list[str], risk: dict) -> dict:
-    rules = ", ".join(s.split(":")[0] for s in signals) or "règle d'escalade"
-    amount = next((f" de {v}" for k, v in verified.items() if k in ("amount", "price")), "")
-    return {"summary": f"{d.proposal.agent} propose {d.proposal.action}{amount} ; escaladé par {rules} (risque {risk.get('score')}).",
+    rules = ", ".join(s.split(":")[0] for s in signals) or "escalation rule"
+    amount = next((f" of {v}" for k, v in verified.items() if k in ("amount", "price")), "")
+    return {"summary": f"{d.proposal.agent} proposes {d.proposal.action}{amount}; escalated by {rules} (risk {risk.get('score')}).",
             "options": [{"choice": c, "consequence": t} for c, t in DEFAULT_CONSEQUENCES.items()]}
 
 

@@ -28,10 +28,10 @@ def test_aml_draft_is_joined_to_one_board_escalation(typology):
     assert decision.verdict == "ESCALATE"
     [escalation] = [e for e in ledger.entries if e.type == "escalation"]
     reason = escalation.payload["reason"]
-    assert reason.count("Brouillon interne") == 1
-    assert all(field in reason for field in ("Qui", "quoi", "quand", "montants", "typologies", "preuves"))
+    assert reason.count("Internal draft") == 1
+    assert all(field in reason for field in ("Who", "what", "when", "amounts", "typologies", "evidence"))
     assert proposal.id in reason and case["expected_rule"] in reason
-    assert "non transmis" in reason
+    assert "not transmitted" in reason
     assert not any(e.type == "execution" for e in ledger.entries)
 
 

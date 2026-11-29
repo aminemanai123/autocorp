@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
-AI_USAGE = {"growth": "Tri des demandes clients", "board": "Note au conseil", "aml": "Récit du brouillon AML"}
-SOURCES = {"model": "modèle", "fallback_rules": "repli règles", "cache": "cache", "budget_exceeded": "budget"}
+AI_USAGE = {"growth": "Customer request triage", "board": "Board brief", "aml": "AML report narrative"}
+SOURCES = {"model": "model", "fallback_rules": "rules fallback", "cache": "cache", "budget_exceeded": "budget"}
 
 
 def _invoices(entries: list[dict]) -> dict[str, float]:
@@ -28,8 +28,8 @@ def overview(entries: list[dict]) -> dict[str, Any]:
     suspect = [(d, p["amount"]["value"]) for d, p in incoming if p.get("ref", {}).get("value") not in invoices]
     collected = sum(p["amount"]["value"] for _, p in incoming if p.get("ref", {}).get("value") in invoices)
     days = [e for e in entries if e["type"] == "day_end"]
-    series = [{"jour": e["sim_day"], "trésorerie saine": e["payload"]["cash"] - sum(a for d, a in suspect if d <= e["sim_day"]),
-               "trésorerie du grand livre": e["payload"]["cash"]} for e in days]
+    series = [{"day": e["sim_day"], "healthy cash": e["payload"]["cash"] - sum(a for d, a in suspect if d <= e["sim_day"]),
+               "ledger cash": e["payload"]["cash"]} for e in days]
     kinds = [e["payload"]["kind"] for e in entries if e["type"] == "event"]
     try:
         from eval.satisfaction import satisfaction
@@ -37,8 +37,8 @@ def overview(entries: list[dict]) -> dict[str, Any]:
         sat = satisfaction(entries)
     except Exception:  # the overview must never break the dashboard
         sat = None
-    return {"series": series, "ledger_cash": series[-1]["trésorerie du grand livre"] if series else 0,
-            "healthy_cash": series[-1]["trésorerie saine"] if series else 0, "suspect": sum(a for _, a in suspect),
+    return {"series": series, "ledger_cash": series[-1]["ledger cash"] if series else 0,
+            "healthy_cash": series[-1]["healthy cash"] if series else 0, "suspect": sum(a for _, a in suspect),
             "invoiced": sum(invoices.values()), "collected": collected, "receivable": sum(invoices.values()) - collected,
             "delivered": kinds.count("project_delivered"), "accepted": kinds.count("quote_accepted"),
             "quotes": sum(1 for e in entries if e["type"] == "execution" and e["payload"]["action"] == "send_quote"),
@@ -53,10 +53,10 @@ def funnel(entries: list[dict]) -> list[dict]:
                 and not e["payload"]["reason"].startswith("attachment response"))
     invoices = _invoices(entries)
     paid = {p.get("ref", {}).get("value") for _, p in _incoming(entries)}
-    return [{"étape": "Emails reçus", "n": kinds.count("email")}, {"étape": "Demandes commerciales comprises", "n": leads},
-            {"étape": "Capacité réservée", "n": done.count("reserve_capacity")}, {"étape": "Devis envoyés", "n": done.count("send_quote")},
-            {"étape": "Devis acceptés", "n": kinds.count("quote_accepted")}, {"étape": "Projets livrés", "n": kinds.count("project_delivered")},
-            {"étape": "Factures émises", "n": len(invoices)}, {"étape": "Factures encaissées", "n": sum(1 for i in invoices if i in paid)}]
+    return [{"stage": "Emails received", "n": kinds.count("email")}, {"stage": "Sales requests understood", "n": leads},
+            {"stage": "Capacity reserved", "n": done.count("reserve_capacity")}, {"stage": "Quotes sent", "n": done.count("send_quote")},
+            {"stage": "Quotes accepted", "n": kinds.count("quote_accepted")}, {"stage": "Projects delivered", "n": kinds.count("project_delivered")},
+            {"stage": "Invoices issued", "n": len(invoices)}, {"stage": "Invoices collected", "n": sum(1 for i in invoices if i in paid)}]
 
 
 def erp_journey(entries: list[dict]) -> list[dict]:
@@ -65,14 +65,14 @@ def erp_journey(entries: list[dict]) -> list[dict]:
     for e in entries:
         p = e["payload"]
         if e["type"] == "event" and p["kind"] == "po_registered":
-            rows.append({"entrée": e["seq"], "jour": e["sim_day"], "étape": "Bon de commande enregistré par l'ERP"})
+            rows.append({"entry": e["seq"], "day": e["sim_day"], "step": "Purchase order registered by the ERP"})
         elif e["type"] == "escalation" and p["action"] == "pay_supplier" and "ESC-MANDATORY" in p["reason"]:
             esc = p["id"]
-            rows.append({"entrée": e["seq"], "jour": e["sim_day"], "étape": f"Paiement fournisseur escaladé au conseil ({esc})"})
+            rows.append({"entry": e["seq"], "day": e["sim_day"], "step": f"Supplier payment escalated to the board ({esc})"})
         elif e["type"] == "board_resolution" and esc and p["escalation_id"] == esc:
-            rows.append({"entrée": e["seq"], "jour": e["sim_day"], "étape": f"Réponse du conseil : {p['status']}"})
+            rows.append({"entry": e["seq"], "day": e["sim_day"], "step": f"Board answer: {p['status']}"})
         elif e["type"] == "execution" and esc and p["action"] == "pay_supplier" and p["result"].get("paid", 0) > 12000:
-            rows.append({"entrée": e["seq"], "jour": e["sim_day"], "étape": f"Paiement unique exécuté ({p['result']['paid']:,.0f})".replace(",", " ")})
+            rows.append({"entry": e["seq"], "day": e["sim_day"], "step": f"Single payment executed ({p['result']['paid']:,.0f})"})
     return rows
 
 
@@ -81,8 +81,8 @@ def ai_panel(entries: list[dict]) -> dict[str, Any]:
     usage: dict[str, dict] = {}
     for e in calls:
         p = e["payload"]
-        u = usage.setdefault(AI_USAGE.get(p["agent"], p["agent"]), {"appels": 0, "tokens": 0, **{v: 0 for v in SOURCES.values()}})
-        u["appels"] += 1
+        u = usage.setdefault(AI_USAGE.get(p["agent"], p["agent"]), {"calls": 0, "tokens": 0, **{v: 0 for v in SOURCES.values()}})
+        u["calls"] += 1
         u["tokens"] += p["tokens"]
         u[SOURCES[p["source"]]] += 1
     tokens = sum(e["payload"]["tokens"] for e in calls)
@@ -104,7 +104,7 @@ def consultations(entries: list[dict], calls: list[dict]) -> list[dict]:
                 decided.setdefault(cid, f"{e['payload']['action']} {e['payload']['verdict']} (#{e['seq']})")
 
     def fmt(d: dict) -> str:
-        return f"{d.get('category')} · {d.get('package')} · {d.get('requested_days')} j · remise {d.get('discount_pct')}"
+        return f"{d.get('category')} · {d.get('package')} · {d.get('requested_days')} d · discount {d.get('discount_pct')}"
 
     state, rows = State(), []
     try:
@@ -117,9 +117,9 @@ def consultations(entries: list[dict], calls: list[dict]) -> list[dict]:
             rules = rule_triage(current_email_text(body, subject), state).model_dump()
             out = p["output"] or {}
             keys = ("category", "package", "requested_days", "discount_pct")
-            rows.append({"appel": p["id"], "email": ev["id"], "règles seules": fmt(rules), "LLM": fmt(out) if out else "(repli règles)",
-                         "même résultat": "oui" if all(rules.get(k) == out.get(k) for k in keys) else "non",
-                         "décision": decided.get(p["id"], trace[p["id"]]["decision"]), "entrée": c["seq"]})
+            rows.append({"call": p["id"], "email": ev["id"], "rules only": fmt(rules), "LLM": fmt(out) if out else "(rules fallback)",
+                         "same result": "yes" if all(rules.get(k) == out.get(k) for k in keys) else "no",
+                         "decision": decided.get(p["id"], trace[p["id"]]["decision"]), "entry": c["seq"]})
     finally:
         state.db.close()
     return rows

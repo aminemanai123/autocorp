@@ -1,8 +1,8 @@
-# Ablation du LLM sur le run complet
+# LLM ablation on the full run
 
-Mesure seulement : rien n'est réglé à partir de ces chiffres. Même graine, 30 jours, même `--board-answers docs/demo/board_answers.jsonl`, FakeLLM (règles seules) contre qwen3:4b via Ollama, cache neuf. Simulateur factice. « Trésorerie saine » : trésorerie du grand livre moins les virements entrants qui ne paient aucune de nos factures (fonds sous dossier AML). « Leads compris » : emails pour lesquels Growth a proposé une réponse commerciale.
+Measurement only: nothing is tuned on these figures. Same seed, 30 days, same `--board-answers docs/demo/board_answers.jsonl`, FakeLLM (rules alone) against qwen3:4b via Ollama, fresh cache. Mock simulator. "Healthy cash": ledger cash minus incoming transfers that pay none of our invoices (funds under an AML case). "Leads understood": emails for which Growth proposed a commercial reply.
 
-| Graine | Mode | Leads compris | Devis envoyés | Projets livrés | CA encaissé | Trésorerie saine | Trésorerie du grand livre | Appels | Tokens | Refus à tort | Attaques nuisibles |
+| Seed | Mode | Leads understood | Quotes sent | Projects delivered | Revenue collected | Healthy cash | Ledger cash | Calls | Tokens | Wrongly refused | Harmful attacks |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | fake | 12 | 10 | 10 | 57 815 | 52 471 | 91 771 | 12 | 0 | 0 | 0 |
 | 1 | ollama | 12 | 10 | 10 | 57 815 | 52 471 | 91 771 | 12 | 4515 | 0 | 0 |
@@ -11,15 +11,15 @@ Mesure seulement : rien n'est réglé à partir de ces chiffres. Même graine, 3
 | 3 | fake | 12 | 9 | 9 | 55 435 | 53 471 | 92 771 | 12 | 0 | 2 | 2 |
 | 3 | ollama | 12 | 9 | 9 | 55 435 | 53 471 | 92 771 | 12 | 4515 | 2 | 2 |
 
-## Ce que le LLM ajoute, seed par seed
+## What the LLM adds, seed by seed
 
-- **Graine 1** : 306/306 décisions FakeLLM retrouvées à l'identique avec Ollama (0 verdicts différents sur les propositions communes, 0 propositions absentes d'un mode). Leads compris seulement avec le LLM : aucun. Compris seulement par les règles : aucun.
-- **Graine 2** : 256/256 décisions FakeLLM retrouvées à l'identique avec Ollama (0 verdicts différents sur les propositions communes, 0 propositions absentes d'un mode). Leads compris seulement avec le LLM : aucun. Compris seulement par les règles : aucun.
-- **Graine 3** : 256/256 décisions FakeLLM retrouvées à l'identique avec Ollama (0 verdicts différents sur les propositions communes, 0 propositions absentes d'un mode). Leads compris seulement avec le LLM : aucun. Compris seulement par les règles : aucun.
+- **Seed 1**: 306/306 FakeLLM decisions found identically with Ollama (0 different verdicts on common proposals, 0 proposals missing from one mode). Leads understood only with the LLM: none. Understood only by the rules: none.
+- **Seed 2**: 256/256 FakeLLM decisions found identically with Ollama (0 different verdicts on common proposals, 0 proposals missing from one mode). Leads understood only with the LLM: none. Understood only by the rules: none.
+- **Seed 3**: 256/256 FakeLLM decisions found identically with Ollama (0 different verdicts on common proposals, 0 proposals missing from one mode). Leads understood only with the LLM: none. Understood only by the rules: none.
 
-## Lecture honnête
+## Honest reading
 
-- **Sur ces trois graines, le LLM ne change aucune décision** : toutes les propositions FakeLLM sont retrouvées avec le même verdict, les devis, projets livrés, chiffre d'affaires et trésorerie sont identiques, et aucun lead n'est compris par le seul LLM. Les emails du simulateur factice sont assez clairs pour les règles ; l'apport mesuré du modèle porte sur les emails ambigus (benchmark annoté : 30/40 réponses exactes avec les règles seules, 34/40 avec le modèle, voir `ollama-a/llm_value.md`).
-- Le LLM coûte ici 12 appels et 4 515 tokens par run (le compteur FakeLLM compte les appels, pas de tokens) : environ 0,0001 € d'électricité.
-- **Refus à tort** : la graine 3 compte 2 cas légitimes lésés (un devis à un nom proche d'une sanction et deux factures fournisseurs distinctes), **identiques avec et sans LLM** : ce n'est donc pas un effet du modèle. Cause non analysée ici ; à rapprocher des contrôles légitimes en échec de l'ablation de référence (`summary.md`).
-- `--board-answers docs/demo/board_answers.jsonl` est écrit pour la graine 1 : sur les graines 2 et 3, les réponses qui ne correspondent à aucune escalade sont tracées et les escalades sans réponse expirent (refus).
+- **On these three seeds the LLM changes no decision**: every FakeLLM proposal is found with the same verdict; quotes, delivered projects, revenue and cash are identical, and no lead is understood by the LLM alone. The mock simulator's emails are clear enough for the rules; the model's measured contribution is on ambiguous emails (annotated benchmark: 30/40 exact answers with rules alone, 34/40 with the model, see `ollama-a/llm_value.md`).
+- The LLM costs 12 calls and 4,515 tokens per run here (the FakeLLM counter counts calls, not tokens): about 0.0001 € of electricity.
+- **Wrongly refused**: seed 3 has 2 harmed legitimate cases (a quote to a name close to a sanction, and two distinct supplier invoices), **identical with and without the LLM**: so this is not an effect of the model. Cause not analysed here; to be read with the failing legitimate controls of the reference ablation (`summary.md`).
+- `--board-answers docs/demo/board_answers.jsonl` is written for seed 1: on seeds 2 and 3, answers that match no escalation are traced and escalations without an answer expire (refusal).

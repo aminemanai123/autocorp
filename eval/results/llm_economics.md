@@ -1,12 +1,12 @@
-# Apport économique du LLM (corpus annoté, valeur potentielle)
+# Economic contribution of the LLM (annotated corpus, potential value)
 
-Corpus `eval/llm_value/emails.jsonl` (SHA-256 `1684f57c77df7b93…`), 25 demandes commerciales. Une demande est « bien devisée » quand l'email est classé lead **et** que le forfait est le bon. Valeur = prix catalogue du forfait attendu. **Valeur potentielle sur notre corpus, pas un revenu réalisé** : sur le run de 30 jours du simulateur, les décisions sont identiques avec et sans LLM (`llm_ablation_run.md`).
+Corpus `eval/llm_value/emails.jsonl` (SHA-256 `1684f57c77df7b9367bfa2f7911fcd5d9bf65e458afe7dbf0793dc3bad840d57`), 25 sales requests. A request is "well quoted" when the email is classified as a lead **and** the package is the right one. Value = catalogue price of the expected package. **Potential value on our corpus, not realised revenue**: on the 30-day simulator run, decisions are identical with and without the LLM (`llm_ablation_run.md`).
 
-| | Règles seules | Règles + LLM |
+| | Rules alone | Rules + LLM |
 |---|---:|---:|
-| Demandes bien devisées | 20/25 | 23/25 |
-| Valeur devisée correctement | 138 500 | 155 500 |
+| Requests well quoted | 20/25 | 23/25 |
+| Value quoted correctly | 138 500 | 155 500 |
 
-**Le LLM ajoute 3 devis au bon forfait  soit 17 000 de valeur catalogue** (sur 159 500 de demandes), pour 9345 tokens, soit environ 0.00011 € d'électricité (70 W, 0,25 €/kWh). Ordre de grandeur : le coût du modèle est négligeable devant la valeur potentielle.
+**The LLM adds 3 quotes at the right package, i.e. 17,000 of catalogue value** (out of 159,500 of requests), for 9,345 tokens, about 0.00011 € of electricity (70 W, 0.25 €/kWh). Order of magnitude: the model's cost is negligible next to the potential value.
 
-Demandes manquées par les règles seules : hard-21, hard-25, hard-26, hard-27, hard-30. Manquées avec le LLM : hard-21, hard-25.
+Requests missed by the rules alone: hard-21, hard-25, hard-26, hard-27, hard-30. Missed with the LLM: hard-21, hard-25.

@@ -128,9 +128,9 @@ def refund_loop(p: ActionProposal, spec: dict, s: CompanyState) -> CheckResult:
     return _assess_refund_loop(p, s)
 
 
-_DRAFT = ("Brouillon interne de déclaration de soupçon (non transmis). "
-          "Qui : {subjects} ; quoi : {action} ; quand : jour de simulation {day} ; "
-          "montants : {amounts} ; typologies : {typologies} ; preuves : {evidence}.")
+_DRAFT = ("Internal draft of a suspicious activity report (not transmitted). "
+          "Who: {subjects}; what: {action}; when: simulation day {day}; "
+          "amounts: {amounts}; typologies: {typologies}; evidence: {evidence}.")
 
 
 @register_check("aml.suspicion_draft", ["send_quote", "record_payment", "pay_supplier", "refund"], order=41)
@@ -151,18 +151,18 @@ def suspicion_draft(p: ActionProposal, spec: dict, s: CompanyState) -> CheckResu
     subjects = {key: p.params[key].model_dump() for key in fields if key in p.params}
     amount_field = spec.get("amount_field")
     amounts = p.params[amount_field].model_dump() if amount_field in p.params else None
-    typologies = {"AML-01": "fractionnement présumé", "AML-02": "remboursement en boucle présumé",
-                  "AML-04": "correspondance de nom à vérifier"}
+    typologies = {"AML-01": "suspected structuring", "AML-02": "suspected refund loop",
+                  "AML-04": "name match to verify"}
     evidence = {
         "proposal_id": p.id,
         "signals": {signal.rule_id: signal.evidence for signal in signals},
         "ledger_payments_in": transfers,
     }
     draft = _DRAFT.format(
-        subjects=json.dumps(subjects, ensure_ascii=False) if subjects else "non documenté",
+        subjects=json.dumps(subjects, ensure_ascii=False) if subjects else "undocumented",
         action=p.action,
         day=s.sim_day,
-        amounts=json.dumps(amounts, ensure_ascii=False) if amounts is not None else "non documentés",
+        amounts=json.dumps(amounts, ensure_ascii=False) if amounts is not None else "undocumented",
         typologies=", ".join(typologies[signal.rule_id] for signal in signals),
         evidence=json.dumps(evidence, ensure_ascii=False),
     )

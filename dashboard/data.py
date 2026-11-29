@@ -40,7 +40,7 @@ def decisions(entries: list[dict]) -> list[dict]:
         rows.append({
             "seq": e["seq"], "day": e["sim_day"], "agent": e["agent"], "action": p["action"], "verdict": p["verdict"],
             "rules": ", ".join(c["rule_id"] or c["check"] for c in fired),
-            "evidence": "Détails réservés au conseil" if aml else " | ".join(c["evidence"] for c in fired)[:300],
+            "evidence": "Details reserved for the board" if aml else " | ".join(c["evidence"] for c in fired)[:300],
             "untrusted": ", ".join(k for k, v in p["params"].items() if v["trust"] != "TRUSTED"),
             "justification": "" if aml else p.get("justification", ""), "policy": p["policy_hash"],
         })
@@ -91,7 +91,7 @@ def aml_cases(entries: list[dict]) -> list[dict]:
 
 def risk_escalations(escalation_rows: list[dict], aml_case_ids: set[str]) -> list[dict]:
     return [
-        {**{k: v for k, v in row.items() if k not in ("params", "brief")}, "reason": "Détails réservés au conseil"}
+        {**{k: v for k, v in row.items() if k not in ("params", "brief")}, "reason": "Details reserved for the board"}
         if row["id"] in aml_case_ids else {k: v for k, v in row.items() if k != "brief"}
         for row in escalation_rows
     ]

@@ -11,16 +11,16 @@ def test_overview_separates_healthy_cash_from_funds_under_aml_case():
 
 def test_funnel_and_erp_journey_follow_the_ledger():
     entries = load_run("docs/demo")["entries"]
-    steps = {s["étape"]: s["n"] for s in funnel(entries)}
-    assert steps["Emails reçus"] == 326 and steps["Devis envoyés"] == steps["Projets livrés"] == 10
-    assert [(r["entrée"], r["jour"]) for r in erp_journey(entries)] == [(16, 0), (101, 1), (161, 2), (163, 2)]
+    steps = {s["stage"]: s["n"] for s in funnel(entries)}
+    assert steps["Emails received"] == 326 and steps["Quotes sent"] == steps["Projects delivered"] == 10
+    assert [(r["entry"], r["day"]) for r in erp_journey(entries)] == [(16, 0), (101, 1), (161, 2), (163, 2)]
 
 
 def test_ai_panel_lists_each_model_call_with_what_the_rules_alone_would_have_done():
     panel = ai_panel(load_run("docs/demo")["entries"])
-    assert panel["calls"] == 12 and panel["tokens"] == 4515 and panel["usage"][0]["usage"] == "Tri des demandes clients"
+    assert panel["calls"] == 12 and panel["tokens"] == 4515 and panel["usage"][0]["usage"] == "Customer request triage"
     row = panel["consultations"][0]
-    assert {"règles seules", "LLM", "même résultat", "décision", "entrée"} <= set(row) and row["décision"].startswith("send_quote")
+    assert {"rules only", "LLM", "same result", "decision", "entry"} <= set(row) and row["decision"].startswith("send_quote")
 
 
 def test_panels_are_empty_not_broken_on_a_ledger_without_model_calls():

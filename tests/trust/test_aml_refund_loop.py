@@ -43,7 +43,7 @@ def test_three_quick_cycles_to_the_same_account_escalate_and_open_a_case():
     d = evaluate(refund(4800.0, IBAN_A), s)
     assert d.verdict == "ESCALATE" and check(d, "aml.refund_loop").rule_id == "AML-02"
     draft = check(d, "aml.suspicion_draft")
-    assert draft.rule_id == "AML-05" and "remboursement en boucle" in draft.evidence and "AML-02" in draft.evidence
+    assert draft.rule_id == "AML-05" and "suspected refund loop" in draft.evidence and "AML-02" in draft.evidence
     o = Orchestrator(_NoSim(), s, Ledger(), llm=None)
     o.process(refund(4800.0, IBAN_A))
     cases = s.query("SELECT client_id, rule_id, status FROM aml_cases ORDER BY rule_id")

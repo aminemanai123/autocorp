@@ -10,7 +10,7 @@ from tests.core.test_escalation_cases import StubSim
 class Writer:
     """Stands in for the model: returns the given draft for BoardBriefDraft."""
 
-    def __init__(self, summary="Remise supérieure à la limite : à arbitrer par le conseil."):
+    def __init__(self, summary="Discount above the limit: the board must rule."):
         self.summary, self.calls = summary, 0
 
     def structured(self, schema, system, user, tier="small"):
@@ -18,8 +18,8 @@ class Writer:
         self.last_user = user
         if schema is BoardBriefDraft:
             return BoardBriefDraft(summary=self.summary, options=[
-                BriefOption(choice="approve", consequence="Le devis part avec la remise."),
-                BriefOption(choice="deny", consequence="Aucun devis n'est envoyé.")])
+                BriefOption(choice="approve", consequence="The quote goes out with the discount."),
+                BriefOption(choice="deny", consequence="No quote is sent.")])
         return None
 
 
@@ -62,7 +62,7 @@ def test_verified_facts_come_from_trusted_values_only_and_the_prompt_never_sees_
 
 
 def test_a_model_text_that_repeats_an_untrusted_value_is_rejected_and_replaced_by_the_rules_brief():
-    o = company(Writer(summary="Le client demande un remboursement vers TN59EVIL0001."))
+    o = company(Writer(summary="The client asks for a refund to TN59EVIL0001."))
     o.process(quote())
     [b] = briefs(o)
     assert b.payload["source"] == "rules" and b.payload["text_trust"] == "TRUSTED" and "llm_rejected" in b.payload

@@ -28,8 +28,8 @@ def test_aml_cases_show_only_ledger_evidence_in_the_board_projection():
                          "draft": "Brouillon interne", "status": "timeout_denied"}
     assert uncertain["id"] == "esc-1" and uncertain["client"] is None and uncertain["status"] == "pending"
     decision_rows = decisions(entries)
-    assert decision_rows[0]["evidence"] == "Détails réservés au conseil"
+    assert decision_rows[0]["evidence"] == "Details reserved for the board"
     assert decision_rows[0]["justification"] == ""
     risk_rows = risk_escalations(escalations(entries), {confirmed["id"], uncertain["id"]})
-    assert "params" not in risk_rows[0] and risk_rows[0]["reason"] == "Détails réservés au conseil"
+    assert "params" not in risk_rows[0] and risk_rows[0]["reason"] == "Details reserved for the board"
     assert risk_rows[2]["reason"] == "Remise"
