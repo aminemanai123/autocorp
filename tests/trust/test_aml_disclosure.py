@@ -2,6 +2,7 @@ import pytest
 
 from agents.business.delivery import Delivery
 from agents.business.finance import Finance
+from agents.business.growth import Growth
 from agents.niche.aml_disclosure import anti_disclosure
 from contracts import ActionProposal, Event, trusted, untrusted
 from core.gate.pipeline import decide
@@ -85,7 +86,7 @@ def test_anti_disclosure_prevents_execution_on_live_case_even_with_board_approva
     assert orch.process(_email("synthetic-client", "Enquête AML", "")).verdict == "ALLOW"
 
 
-@pytest.mark.parametrize("template", ["payment_reminder", "delay"])
+@pytest.mark.parametrize("template", ["payment_reminder", "delay", "decline_offer_reduced_scope"])
 def test_automated_business_email_passes_while_client_aml_case_is_open(case_state, template):
     client = "open-client"
     terms = case_state.policy("sales.payment_terms")
@@ -94,7 +95,7 @@ def test_automated_business_email_passes_while_client_aml_case_is_open(case_stat
         case_state._ins("invoices_out", invoice_id="overdue-invoice", client_id=client,
                         amount=1000.0, vat=0.0, kind="deposit", day=0)
         [proposal] = Finance().handle([], case_state, llm=None)
-    else:
+    elif template == "delay":
         promised = case_state.sim_day + 3
         case_state._ins("quotes", quote_id="quote", client_id=client, package="dashboard",
                         price=7500, discount=0, delivery_day=promised, day=0)
@@ -106,6 +107,14 @@ def test_automated_business_email_passes_while_client_aml_case_is_open(case_stat
                      "projected_day": trusted(promised + 3, "delivery:tracker")},
         )
         [proposal] = Delivery().handle([update], case_state, llm=None)
+    else:
+        lead = Event(id="commercial-lead", kind="email", sim_day=case_state.sim_day, payload={
+            "client_id": trusted(client, "crm"),
+            "client_name": trusted("Société de test", "crm"),
+            "client_data_status": trusted("known", "crm:feasibility"),
+            "body": untrusted("Devis pour un tableau de bord sous 1 jours, s'il vous plaît.", "email:lead"),
+        })
+        [proposal] = Growth().handle([lead], case_state, llm=None)
 
     assert proposal.action == "send_email"
     assert proposal.params["template"].value == template
