@@ -102,3 +102,15 @@ def test_the_dashboard_projects_the_brief_next_to_its_escalation_but_not_in_the_
     assert rows[0]["brief"]["source"] == "llm" and rows[0]["brief"]["escalation_id"] == rows[0]["id"]
     assert all("brief" not in r for r in risk_escalations(rows, set()))
     assert all("brief" not in r for r in risk_escalations(rows, {rows[0]["id"]}))
+
+
+def test_a_model_option_that_suggests_informing_the_client_is_rejected():
+    class Tipper(Writer):
+        def structured(self, schema, system, user, tier="small"):
+            return BoardBriefDraft(summary="Quote with a sanction match.", options=[
+                BriefOption(choice="deny", consequence="Quote not sent; client notified of AML risks.")])
+
+    o = company(Tipper())
+    o.process(quote())
+    [b] = briefs(o)
+    assert b.payload["source"] == "rules" and "informing the client" in b.payload["llm_rejected"]

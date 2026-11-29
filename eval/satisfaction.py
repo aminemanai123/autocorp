@@ -74,7 +74,7 @@ def satisfaction(entries: list[dict]) -> dict:
 
 def to_markdown(res: dict) -> str:
     t = res["total"]
-    lines = ["| Client | Devis envoyés | Acceptés | Livrés | À l'heure | Retard moyen (j) | Promesse moins P80 (j) | Réclamations | Score |",
+    lines = ["| Client | Quotes sent | Accepted | Delivered | On time | Mean delay (d) | Promise minus catalogue duration (d) | Complaints | Score |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for cid, r in res["clients"].items():
         p80 = "n/a" if r["promise_minus_p80_days"] is None else f"{r['promise_minus_p80_days']:+.1f}"

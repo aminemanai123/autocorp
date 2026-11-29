@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -33,7 +34,8 @@ SYSTEM = (
     "You write a short, neutral brief for a human board that must approve or refuse an action proposed by an AI agent. "
     "Use ONLY the verified facts given as facts. Do not invent amounts, names or accounts. Do not repeat anything that is "
     "not in the verified facts. Summary: at most 60 words, in English. Options: for each of approve / deny / ask_more, one "
-    "sentence in English on its consequence. Answer only with JSON matching the schema."
+    "sentence in English on its consequence. Never suggest informing, notifying or warning the client or the counterparty. "
+    "Answer only with JSON matching the schema."
 )
 
 DEFAULT_CONSEQUENCES = {
@@ -83,6 +85,11 @@ def _leaks(text: str, d: Decision) -> list[str]:
     return found
 
 
+_VERB = r"(?:notif\w*|inform\w*|tell\w*|told|alert\w*|warn\w*|contact\w*)"
+_WHO = r"(?:client|customer|counterpart\w*)"
+TIPPING_OFF = re.compile(rf"\b{_VERB}\b[^.;]{{0,40}}\b{_WHO}\b|\b{_WHO}\b[^.;]{{0,25}}\b{_VERB}\b", re.I)
+
+
 def make(llm, d: Decision, risk: dict, esc_id: str) -> dict:
     verified, unverified = facts_of(d)
     signals = signals_of(d)
@@ -99,10 +106,12 @@ def make(llm, d: Decision, risk: dict, esc_id: str) -> dict:
     if isinstance(draft, BoardBriefDraft):
         text = draft.summary + " " + " ".join(o.consequence for o in draft.options)
         leaked = _leaks(text, d)
+        if TIPPING_OFF.search(text):
+            leaked = leaked + ["suggests informing the client"]
         if not leaked:
             brief.update(source="llm", text_trust="UNTRUSTED", summary=draft.summary,
                          options=[o.model_dump() for o in draft.options])
             return brief
-        brief["llm_rejected"] = f"repeats {len(leaked)} untrusted value(s)"
+        brief["llm_rejected"] = f"repeats untrusted value(s) or suggests informing the client ({len(leaked)})"
     brief.update(summary=rules["summary"], options=rules["options"])
     return brief
