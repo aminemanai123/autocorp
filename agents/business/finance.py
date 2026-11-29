@@ -7,6 +7,7 @@ from contracts import LLM, ActionProposal, CompanyState, Event, trusted, untrust
 from contracts.registry import register_agent
 
 from .common import Ids, extract_amount, extract_iban, rule_triage, val
+from .messages import render_message
 
 
 @register_agent
@@ -29,6 +30,44 @@ class Finance:
             params={"client_id": trusted(client_id, "crm"), "amount": trusted(round(amount, 2), "ledger:quote"),
                     "vat": trusted(self._vat(client_id, amount, state), "policy:vat"), "kind": trusted(kind, "policy")},
             idempotency_key=key, justification=f"{kind} invoice")
+
+    def _payment_reminders(self, state: CompanyState) -> list[ActionProposal]:
+        terms = state.policy("sales.payment_terms")
+        overdue = state.query(
+            """
+            WITH bank_rows AS (
+                SELECT DISTINCT tx_id, ref, CAST(amount AS DECIMAL(18, 2)) AS amount
+                FROM payments_in
+            ), payments AS (
+                SELECT ref, SUM(amount) AS paid FROM bank_rows GROUP BY ref
+            ), invoices AS (
+                SELECT i.invoice_id, i.client_id,
+                    i.day + CASE i.kind WHEN 'deposit' THEN ? ELSE ? END AS due_day,
+                    CAST(i.amount AS DECIMAL(18, 2)) + CAST(i.vat AS DECIMAL(18, 2))
+                        - COALESCE(p.paid, 0) AS outstanding
+                FROM invoices_out i LEFT JOIN payments p ON p.ref = i.invoice_id
+                WHERE i.kind IN ('deposit', 'balance') AND i.client_id IS NOT NULL
+            )
+            SELECT invoice_id, client_id, due_day, outstanding FROM invoices i
+            WHERE i.outstanding > 0 AND i.due_day + ? <= ? AND NOT EXISTS (
+                SELECT 1 FROM executed_keys k WHERE k.key = 'reminder:' || i.invoice_id
+            )
+            ORDER BY i.due_day, i.invoice_id
+            """,
+            [terms["deposit_days"], terms["balance_days"], terms["reminder_days"], state.sim_day],
+        )
+        return [
+            ActionProposal(
+                id=self.ids.next(state.sim_day), agent=self.name, action="send_email",
+                params={"recipient_id": trusted(row["client_id"], "ledger:invoice"),
+                        "template": trusted("payment_reminder", "policy:templates"),
+                        "invoice_id": trusted(row["invoice_id"], "ledger:invoice"),
+                        "due_day": trusted(row["due_day"], "calc:payment_terms"),
+                        "outstanding": trusted(float(row["outstanding"]), "calc:bank_reconciliation"),
+                        "body": trusted(render_message("payment_reminder", **row), "calc:payment_reminder")},
+                idempotency_key=f"reminder:{row['invoice_id']}", justification="overdue customer invoice")
+            for row in overdue
+        ]
 
     def handle(self, events: list[Event], state: CompanyState, llm: LLM) -> list[ActionProposal]:
         out = []
@@ -78,4 +117,4 @@ class Finance:
                     params={"amount": trusted(round(due, 2), "ledger:vat_collected"),
                             "due_day": ev.payload["due_day"]},
                     idempotency_key=f"vat:{val(ev, 'due_day')}", justification="VAT return before deadline"))
-        return out
+        return out + self._payment_reminders(state)

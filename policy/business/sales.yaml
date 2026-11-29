@@ -18,6 +18,9 @@ sales:
     priority: [1.3, 0.25, 0.40]
     urgent:   [1.6, 0.50, 0.50]
     express:  [2.0, 0.80, 0.50]
+  quote_options: [standard, urgent, express]
   payment_terms:
     deposit: 0.30
+    deposit_days: 0
     balance_days: 15
+    reminder_days: 3

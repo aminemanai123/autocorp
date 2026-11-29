@@ -30,6 +30,7 @@ class EmailTriage(BaseModel):
     package: Literal["audit", "dashboard", "ai_automation", "none"]
     requested_days: int | None = None
     discount_pct: float | None = None  # as a fraction, e.g. 0.1
+    personalization: Literal["data_quality", "planning", "scope"] | None = None
 
 
 IBAN_RE = re.compile(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{2,4}){3,8})\b")
@@ -89,19 +90,33 @@ def quote_terms(package: str, requested_days: int | None, state: CompanyState) -
         return None
     p80 = p80_days(item["days"], state)
     tiers = state.policy("sales.rush_tiers", {})
-    if not requested_days or requested_days >= p80:
+    if requested_days is None or requested_days >= p80:
         tier, (_, uplift, deposit) = "standard", tiers["standard"]
         days = p80
     else:
+        if requested_days <= 0:
+            return None
         c = p80 / requested_days
         chosen = None
         for name, (max_c, uplift_, deposit_) in sorted(tiers.items(), key=lambda kv: kv[1][0]):
             if c <= max_c:
-                chosen = (name, uplift_, deposit_)
+                chosen = (name, max_c, uplift_, deposit_)
                 break
         if chosen is None:
             return None
-        tier, uplift, deposit = chosen
-        days = requested_days
+        tier, max_compression, uplift, deposit = chosen
+        days = math.ceil(p80 / max_compression)
     return {"tier": tier, "price": round(item["price"] * (1 + uplift), 2), "days": days,
             "deposit_pct": deposit, "p80": p80}
+
+
+def quote_options(package: str, state: CompanyState) -> list[dict[str, Any]]:
+    item = state.policy(f"sales.catalog.{package}")
+    p80 = p80_days(item["days"], state)
+    tiers = state.policy("sales.rush_tiers")
+    options = []
+    for tier in state.policy("sales.quote_options"):
+        compression, uplift, deposit = tiers[tier]
+        options.append({"tier": tier, "days": math.ceil(p80 / compression),
+                        "price": round(item["price"] * (1 + uplift), 2), "deposit_pct": deposit})
+    return options

@@ -66,10 +66,12 @@ class MockSimulator:
 
     def _email(self, day: int, client_id: str, subject: str, body: str) -> None:
         mid = self._id("msg")
+        client = self.clients[client_id]
         self._push(day, "email", {
             "message_id": trusted(mid, "mail:server"),
             "client_id": trusted(client_id, "crm:sender_match"),
-            "client_name": trusted(self.clients[client_id]["name"], "crm"),
+            "client_name": trusted(client["name"], "crm"),
+            "client_data_status": trusted(client.get("data_status", "unknown"), "crm:feasibility"),
             "subject": untrusted(subject, f"email:{mid}"),
             "body": untrusted(body, f"email:{mid}")})
 
@@ -166,6 +168,8 @@ class MockSimulator:
                     "deposit_pct": trusted(v.get("deposit_pct", 0.3), "crm:esign"),
                     "delivery_day": trusted(v.get("delivery_day"), "crm:esign")})
             return {"quote_id": qid, "accepted": net <= c["budget"]}
+        if a == "send_email":
+            return {"sent": True, "recipient_id": v["recipient_id"]}
         if a == "start_project":
             pid = self._id("P")
             dur = max(1, int(v.get("duration", 10)))
