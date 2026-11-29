@@ -9,7 +9,7 @@ aml:
     list_file: data/reference/sanctions_synthetic.csv
     match_score: 90          # >= : escalate
   anti_disclosure:
-    # Dormant until the open-case projection is available. Patterns use normalized text.
+    # Patterns use normalized text.
     patterns:
       - '\b(?:declaration de soupcon|signalement de soupcon|brouillon interne de declaration|suspicious activity report)\b'
       - '\b(?:enquete|investigation|revue) (?:aml|lcb ft|de blanchiment|pour blanchiment)\b'

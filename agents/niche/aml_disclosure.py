@@ -1,10 +1,11 @@
-"""Dormant AML-06 check. Registration requires the AML case projection from stream A."""
+"""AML-06 blocks outgoing disclosure for a client with a verified open AML case."""
 from __future__ import annotations
 
 import re
 import unicodedata
 
 from contracts import ActionProposal, CheckResult, CompanyState
+from contracts.registry import register_check
 
 OPEN_CASES = "SELECT client_id, rule_id, status FROM aml_cases WHERE client_id=? AND status='open'"
 CHECK = "aml.anti_disclosure"
@@ -16,6 +17,7 @@ def _normalize(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", unaccented))
 
 
+@register_check(CHECK, ["send_email"], order=40)
 def anti_disclosure(p: ActionProposal, _spec: dict, state: CompanyState) -> CheckResult:
     recipient = p.params.get("recipient_id")
     if p.action != "send_email" or not recipient or recipient.trust != "TRUSTED":

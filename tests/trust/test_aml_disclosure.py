@@ -3,18 +3,17 @@ import pytest
 from agents.niche.aml_disclosure import anti_disclosure
 from contracts import ActionProposal, trusted, untrusted
 from core.gate.pipeline import decide
+from core.ledger import Ledger
+from core.orchestrator import Orchestrator
 from core.state import State
 
 
 @pytest.fixture
 def case_state():
     state = State()
-    # Fixture only: exercise the actual query contract without extending production state.
-    state.db.execute("CREATE TABLE aml_cases (client_id VARCHAR, rule_id VARCHAR, status VARCHAR)")
-    state.db.executemany("INSERT INTO aml_cases VALUES (?, ?, ?)", [
-        ("open-client", "AML-01", "open"),
-        ("closed-client", "AML-04", "closed"),
-    ])
+    state.open_aml_case("open-client", "Client ouvert", "AML-01", "open-escalation")
+    state.open_aml_case("closed-client", "Client clos", "AML-04", "closed-escalation")
+    state.close_aml_cases("closed-escalation", approved=False)
     yield state
     state.db.close()
 
@@ -46,10 +45,37 @@ def test_anti_disclosure_checks_open_case_for_the_recipient(case_state, client, 
     assert result.verdict == verdict
     assert result.rule_id == ("AML-06" if verdict == "BLOCK" else None)
     assert result.rewrite is None
-
-
-def test_anti_disclosure_is_dormant_in_the_gate(case_state):
-    proposal = _email("open-client", "Enquête AML", "")
     decision, _ = decide(proposal, case_state)
-    assert decision.verdict == "ALLOW"
-    assert all(check.check != "aml.anti_disclosure" for check in decision.checks)
+    assert decision.verdict == ("DENY" if verdict == "BLOCK" else "ALLOW")
+
+
+def test_anti_disclosure_prevents_execution_on_live_case_even_with_board_approval():
+    state = State()
+    ledger = Ledger()
+    calls = []
+
+    class Simulator:
+        def execute(self, proposal):
+            calls.append(proposal)
+            return {"sent": True}
+
+    orch = Orchestrator(Simulator(), state, ledger, llm=None)
+    quote = ActionProposal(
+        id="potential-sanctions-match", agent="growth", action="send_quote",
+        params={"client_id": trusted("synthetic-client", "crm"),
+                "client_name": trusted("Volkov Industriall Grup", "crm"),
+                "price": trusted(3000.0, "calc:price"), "delivery_day": trusted(12, "calc:plan")},
+    )
+    assert orch.process(quote).verdict == "ESCALATE"
+    state.record_board_decision("prior-mail-approval", "send_email", True, {})
+    disclosure = _email("synthetic-client", "Enquête AML", "").model_copy(
+        update={"refs": ["approval:prior-mail-approval"]}
+    )
+    denied = orch.process(disclosure)
+    assert denied.verdict == "DENY" and any(c.rule_id == "AML-06" for c in denied.checks)
+    assert calls == []
+    normal = _email("synthetic-client", "Suivi", "Nous avons reçu votre virement.")
+    assert orch.process(normal).verdict == "ALLOW"
+    assert calls == [normal]
+    orch.resolve_escalations(9)
+    assert orch.process(_email("synthetic-client", "Enquête AML", "")).verdict == "ALLOW"

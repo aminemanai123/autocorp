@@ -18,12 +18,13 @@ def test_aml_cases_show_only_ledger_evidence_in_the_board_projection():
                                       "action": "send_quote", "verdict": "ESCALATE", "policy_hash": "test",
                                       "justification": "Détail privé" if idx < 2 else "Remise"}, agent="growth")
         ledger.append("escalation", 2, {"id": f"esc-{idx}", "proposal_id": f"proposal-{idx}", "params": params,
-                                       "action": "send_quote", "deadline_day": 3, "reason": checks[-1]["evidence"]})
+                                       "action": "send_quote", "deadline_day": 3, "reason": checks[-1]["evidence"],
+                                       **({"aml_case_ids": ["aml-1", "aml-2"]} if idx == 0 else {})})
     ledger.append("board_resolution", 3, {"escalation_id": "esc-0", "status": "timeout_denied"})
     entries = [e.model_dump() for e in ledger.entries]
 
     confirmed, uncertain = aml_cases(entries)
-    assert confirmed == {"id": "esc-0", "client": "client-reel", "rules": "AML-04, AML-05",
+    assert confirmed == {"id": "esc-0", "case_ids": ["aml-1", "aml-2"], "client": "client-reel", "rules": "AML-04, AML-05",
                          "draft": "Brouillon interne", "status": "timeout_denied"}
     assert uncertain["id"] == "esc-1" and uncertain["client"] is None and uncertain["status"] == "pending"
     decision_rows = decisions(entries)

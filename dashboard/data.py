@@ -76,6 +76,7 @@ def aml_cases(entries: list[dict]) -> list[dict]:
             client = p["params"].get("client_id", {})
             cases[p["id"]] = {
                 "id": p["id"],
+                "case_ids": p.get("aml_case_ids", []),
                 "client": client.get("value") if client.get("trust") == "TRUSTED" else None,
                 "rules": ", ".join(c["rule_id"] for c in signals),
                 "draft": next((c["evidence"] for c in signals if c["rule_id"] == "AML-05"), None),

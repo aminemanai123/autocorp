@@ -83,6 +83,8 @@ with tab_board:
     for case in cases:
         status = BOARD_STATUS.get(case["status"], case["status"])
         with st.expander(f"{case['id']} · {status}"):
+            if case["case_ids"]:
+                st.text(f"Dossiers : {', '.join(case['case_ids'])}")
             st.text(f"Client : {case['client'] if case['client'] is not None else 'non identifié'}")
             st.text(f"Règles : {case['rules']}")
             if case["draft"]:
