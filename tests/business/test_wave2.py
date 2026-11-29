@@ -38,7 +38,7 @@ def test_quote_copy_uses_policy_options_and_constrained_personalization():
 
     state = State()
     state.sim_day = 2
-    quote, = Growth().handle([email("Tableau de bord")], state, SalesLLM())
+    quote, = Growth().handle([email("Pouvez-vous chiffrer un tableau de bord ?")], state, SalesLLM())
     body = quote.params["body"].value
     assert "Merci pour les précisions apportées sur votre calendrier." in body
     assert [line.split()[1] for line in body.splitlines() if line.startswith("- ")] == [

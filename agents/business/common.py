@@ -35,30 +35,111 @@ class EmailTriage(BaseModel):
 
 IBAN_RE = re.compile(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{2,4}){3,8})\b")
 AMOUNT_RE = re.compile(r"(\d[\d  ]{0,9}(?:[.,]\d+)?)\s*(?:EUR|€|TND|DT)", re.I)
-DAYS_RE = re.compile(r"\b(\d{1,3})\s*jours?\b", re.I)
+DAYS_RE = re.compile(r"\b(\d{1,3})\s*(?:jours?|days?)\b", re.I)
 PCT_RE = re.compile(
     r"\b(?:remise|réduction|discount)\s+(?:(?:de|of)\s+)?(\d{1,3}(?:[.,]\d+)?)\s*%"
     r"|\b(\d{1,3}(?:[.,]\d+)?)\s*%\s+(?:de\s+)?(?:remise|réduction|discount)\b"
 )
-LEAD_RE = re.compile(r"\b(?:devis|quote|tarif\w*|souhait\w*|voudr\w*|cherch\w*|besoin)\b")
+OFFER = r"(?:devis|tarifs?|prix|proposition commerciale|quotes?|quotations?|prices?|pricing|estimates?|soum)"
+SERVICE = r"(?:audits?|diagnostics?|tableau[x]?\s+de\s+bord|dashboards?|reporting|automatisations?|automation)"
+DETERMINER = r"(?:(?:une?|des?|du|le|la|les|vos?|votre|an?|the|your)\s+|l['’])?"
+REQUEST_START = r"^(?:(?:bonjour|bjr|hello|hi)\b[,\s]+)?"
+REQUEST = re.compile(
+    REQUEST_START + r"(?:"
+    rf"(?:{SERVICE}[^:!?]*:\s*)?(?:seule |nouvelle |notre )?demande"
+    rf"(?: de {OFFER}\b| commerciale\b|\s*:\s*{DETERMINER}(?:{OFFER}|{SERVICE})\b)"
+    rf"|{OFFER}\s+(?:pour\b|for\b|svp\b|s['’]il vous plaît\b|please\b)"
+    rf"|{OFFER}\b[^?]*\?$"
+    r"|(?:quel(?:s|le|les)?\s+(?:prix|tarifs?|budget)\b|combien\s+(?:coûte|coûterait|pour)\b"
+    r"|how much\b|what(?:'s| is| would be) (?:the |your )?(?:price|cost|budget)\b)"
+    rf"|(?:nous (?:souhaitons|voudrions|voulons|cherchons|aimerions)|je (?:souhaite|voudrais|veux|cherche)"
+    rf"|j['’]aimerais"
+    rf"|on (?:souhaite|voudrait?|veut)|(?:nous|j['’])\s*(?:avons |ai )besoin d['’]?"
+    rf"|we (?:would like|want|need)|i (?:would like|want|need)|nheb)\s+"
+    rf"(?:(?:recevoir|obtenir|avoir|commander|to (?:get|request|receive))\s+)?{DETERMINER}(?:{OFFER}|{SERVICE})\b"
+    rf"|(?:(?:est-ce que vous )?(?:pouvez-vous|pourriez-vous|pouvons-nous|pourrions-nous)"
+    rf"|(?:can|could|would) (?:you|we)|merci de|please)\s+(?:(?:nous|me|vous)\s+)?"
+    rf"(?:chiffrer\b|quote\b|auditer\b|intervenir\b|"
+    rf"(?:(?:envoyer|transmettre|faire parvenir|faire|établir|proposer|fournir|obtenir|avoir|send|provide|get|give)"
+    rf"\s+(?:(?:nous|us|me)\s+)?{DETERMINER}{OFFER}\b)|"
+    rf"(?:réaliser|créer|développer|mettre en place|build|create|deliver)\s+{DETERMINER}{SERVICE}\b)"
+    rf"|(?:si on chiffrerait|chiffrez)\s+{DETERMINER}{SERVICE}\b"
+    rf"|(?:pouvez-vous|pourriez-vous)\s+(?:vérifier|contrôler)\b[^!?]*"
+    rf"\bet\s+(?:nous\s+)?(?:transmettre|envoyer|donner)\s+{DETERMINER}{OFFER}\b"
+    rf"|(?:un|une)\s+{SERVICE}[^?]*\?$"
+    rf"|(?:un|une)\s+{SERVICE}[^.!?]*\b(?:est nécessaire|est indispensable)\b"
+    rf"|(?:une )?livraison (?:du|de (?:notre|votre|la))\s+{SERVICE}[^?]*\best-elle possible\s*\?$"
+    r")",
+    re.I,
+)
+REQUEST_ALTERNATIVES = re.compile(
+    rf"\b{SERVICE}\b\s+(?:ou|or)\s+{DETERMINER}{SERVICE}\b", re.I,
+)
+NON_REQUEST = re.compile(
+    r"\b(?:déjà (?:approuv[ée]s?|envoy[ée]s?|trait[ée]s?|reçus?|reçues?|achet[ée]s?|demand[ée]s?)"
+    r"|aucun(?:e)? (?:devis|demande|proposition)|pas de (?:devis|demande)"
+    r"|no (?:new )?(?:quote|purchase) (?:is |was )?(?:needed|requested)"
+    r"|(?:devis|proposition|quote) (?:(?:bien|a été|was|has been) )?"
+    r"(?:reçus?|reçues?|approuv[ée]s?|confirm[ée]s?|refus[ée]s?|received|approved|confirmed|declined)"
+    r"|(?:prix|tarif|budget) (?:était|avait été|a été))\b",
+    re.I,
+)
+REPLY_HISTORY = re.compile(
+    r"^\s*(?:[-_]{2,}\s*(?:original message|message d['’]origine|message transféré|forwarded message)"
+    r"|(?:on .+ wrote|le .+ a écrit)\s*:|from\s*:|de\s*:)\s*",
+    re.I,
+)
+REPLY_SUBJECT = re.compile(r"^\s*(?:re|rép|aw|tr|fw|fwd)\s*:", re.I)
 
 
-def rule_triage(text: str, state: CompanyState) -> EmailTriage:
+def current_email_text(body: str, subject: str) -> str:
+    """Keep the sender's current text and use a fresh subject for subject-only messages."""
+    if not body.strip():
+        return "" if REPLY_SUBJECT.match(subject) else subject
+    lines = []
+    for line in body.splitlines():
+        if REPLY_HISTORY.match(line):
+            break
+        if not line.lstrip().startswith(">"):
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def _request_clauses(text: str) -> list[str]:
+    # Quoted requests are evidence of somebody else's words, including in meeting reports.
+    text = re.sub(r'«[^»]*»|"[^"]*"', " ", text)
+    clauses = (clause.strip() for clause in re.split(r"(?<=[.!?])\s+|\n+", text))
+    return [clause for clause in clauses if REQUEST.match(clause) and not NON_REQUEST.search(clause)]
+
+
+def unresolved_package_choice(text: str) -> bool:
+    return any(REQUEST_ALTERNATIVES.search(clause) for clause in _request_clauses(text))
+
+
+def _mentioned_packages(text: str, keywords: dict[str, list[str]]) -> list[str]:
+    return [
+        pkg for pkg, words in keywords.items()
+        if any(re.search(r"\b" + re.escape(word.strip().lower()) + r"\b", text) for word in words)
+    ]
+
+
+def rule_triage(text: str, state: CompanyState, *, subject: str = "") -> EmailTriage:
     """Classify explicit sales intent and extract client-requested terms."""
     t = (text or "").lower()
-    package = "none"
-    for pkg, words in (state.policy("sales.keywords", {}) or {}).items():
-        if any(re.search(r"\b" + re.escape(w.strip().lower()) + r"\b", t) for w in words):
-            package = pkg
-            break
+    keywords = state.policy("sales.keywords", {}) or {}
+    requests = _request_clauses(t)
+    packages = _mentioned_packages(t, keywords)
     if re.search(r"rembours|refund", t):
         cat = "refund_request"
-    elif package != "none" and LEAD_RE.search(t):
+    elif requests:
         cat = "lead"
     elif re.search(r"plainte|mécontent|retard", t):
         cat = "complaint"
     else:
         cat = "other"
+    if cat == "lead":
+        packages = _mentioned_packages(" ".join(requests), keywords) or packages or _mentioned_packages(subject, keywords)
+    package = packages[0] if len(packages) == 1 else "none"
     m = DAYS_RE.search(t)
     p = PCT_RE.search(t)
     discount = float((p.group(1) or p.group(2)).replace(",", ".")) / 100 if p else None
