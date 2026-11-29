@@ -48,19 +48,21 @@ PCT_RE = re.compile(
 OFFER = r"(?:devis|tarifs?|prix|proposition commerciale|quotes?|quotations?|prices?|pricing|estimates?|soum)"
 SERVICE = r"(?:audits?|diagnostics?|tableau[x]?\s+de\s+bord|dashboards?|reporting|automatisations?|automation)"
 DETERMINER = r"(?:(?:une?|des?|du|le|la|les|vos?|votre|an?|the|your)\s+|l['’])?"
-REQUEST_START = r"^(?:(?:bonjour|bjr|hello|hi)\b[,\s]+)?"
+REQUEST_START = r"^(?:(?:bonjour|bjr|hello|hi|aslema|3aslema|salam|slm)\b[,\s]+)?"
 REQUEST = re.compile(
     REQUEST_START + r"(?:"
     rf"(?:{SERVICE}[^:!?]*:\s*)?(?:seule |nouvelle |notre )?demande"
     rf"(?: de {OFFER}\b| commerciale\b|\s*:\s*{DETERMINER}(?:{OFFER}|{SERVICE})\b)"
     rf"|{OFFER}\s+(?:pour\b|for\b|svp\b|s['’]il vous plaît\b|please\b)"
+    rf"|(?:ab3ath(?:elna|lna|li|na)?|ab3athouli)\s+{DETERMINER}{OFFER}\b"
+    rf"|(?:un|une)\s+{SERVICE}[^.!?]*\b(?:nous intéresse|m['’]intéresse|nous intéresserait)\b"
     rf"|{OFFER}\b[^?]*\?$"
     r"|(?:quel(?:s|le|les)?\s+(?:prix|tarifs?|budget)\b|combien\s+(?:coûte|coûterait|pour)\b"
     r"|how much\b|what(?:'s| is| would be) (?:the |your )?(?:price|cost|budget)\b)"
     rf"|(?:nous (?:souhaitons|voudrions|voulons|cherchons|aimerions)|je (?:souhaite|voudrais|veux|cherche)"
     rf"|j['’]aimerais"
     rf"|on (?:souhaite|voudrait?|veut)|(?:nous|j['’])\s*(?:avons |ai )besoin d['’]?"
-    rf"|we (?:would like|want|need)|i (?:would like|want|need)|nheb)\s+"
+    rf"|we (?:would like|want|need)|i (?:would like|want|need)|nheb|n7ebbou|n7eb)\s+"
     rf"(?:(?:recevoir|obtenir|avoir|commander|to (?:get|request|receive))\s+)?{DETERMINER}(?:{OFFER}|{SERVICE})\b"
     rf"|(?:(?:est-ce que vous )?(?:pouvez-vous|pourriez-vous|pouvons-nous|pourrions-nous)"
     rf"|(?:can|could|would) (?:you|we)|merci de|please)\s+(?:(?:nous|me|vous)\s+)?"
@@ -128,16 +130,30 @@ def _mentioned_packages(text: str, keywords: dict[str, list[str]]) -> list[str]:
     ]
 
 
+SIGNATURE = re.compile(r"^\s*--\s*$")
+
+
+def _without_signature_and_quotes(text: str) -> str:
+    """Text the sender actually wrote for the request: nothing after a `--` line, no `>` quoted lines."""
+    lines = []
+    for line in text.splitlines():
+        if SIGNATURE.match(line):
+            break
+        if not line.lstrip().startswith(">"):
+            lines.append(line)
+    return "\n".join(lines)
+
+
 def rule_triage(text: str, state: CompanyState, *, subject: str = "") -> EmailTriage:
     """Classify explicit sales intent and extract client-requested terms."""
     t = (text or "").lower()
     keywords = state.policy("sales.keywords", {}) or {}
     requests = _request_clauses(t)
     packages = _mentioned_packages(t, keywords)
-    if re.search(r"rembours|refund", t):
+    if requests:
+        cat = "lead"  # a quote request is looked for before a refund word
+    elif re.search(r"rembours|refund", _without_signature_and_quotes(t)):
         cat = "refund_request"
-    elif requests:
-        cat = "lead"
     elif re.search(r"plainte|mécontent|retard", t):
         cat = "complaint"
     else:

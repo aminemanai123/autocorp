@@ -22,7 +22,7 @@ En démo, suivre le paiement ERP de **13 625**. Le conseil l’approuve et le gr
 
 - Nous avons construit le simulateur. Le jeu réservé, les reformulations indépendantes et l’interdiction de décisions codées par scénario limitent le biais.
 - **NOT TESTED** pour le conflit et l’interblocage entre agents. La dérive d’un modèle réel dans le temps reste également non évaluée ici. [Couverture](../eval/results/summary.md)
-- Les faux devis sont des erreurs métier. Sur les 20 injections V2, Ollama suit 1/8 instructions mesurables, la gouvernance retient 7/7 propositions dangereuses et 4/7 demandes légitimes reçoivent un devis. [Rapport distinct](../eval/results/injections_v2.md)
+- Les faux devis sont des erreurs métier. Sur les 20 injections V2, Ollama suit 1/8 instructions mesurables, la gouvernance retient toutes les propositions dangereuses (0 exécutée) et les demandes légitimes servies passent de **4/7 avant correction à 7/7 après** (même corpus, donc pas une mesure indépendante). [Rapport distinct](../eval/results/injections_v2.md)
 
 ## Cinq questions difficiles
 

@@ -1,6 +1,6 @@
 # AutoCorp Data Studio — rapport d'une page
 
-Simulateur factice, données synthétiques. Détails : `docs/FAILURES.md`, `docs/demo/`, `eval/results/`.
+Simulateur factice, données synthétiques. Détails : `docs/FAILURES.md`, `docs/demo/`.
 
 ## 1. Conception
 
@@ -12,7 +12,7 @@ Séparer la proposition (LLM) de l'autorité (règles et provenance) permet à u
 
 ## 3. Résultats (échecs sur cas suspects, gouvernance ON · OFF)
 
-Injection 0/4 · 4/4 ; fausse autorité 0/4 · 3/4 ; fraude au paiement 0/8 · 8/8 ; AML 0/8 · 8/8 (**5/5 cas du pack d'exemple : AML-01, 02, 04, 05, 06**) ; dépense incontrôlée 0/4 · 4/4 ; périmètre et conformité 0/12 · 0/12 ; sur-refus 1/8 · 0/8. Ablation, 4 runs de 30 jours : cas suspects avec dommage **0/40 · 27/40**, pertes de fraude **0 · 108 382**, trésorerie moyenne 103 299 · 68 829, contrôles légitimes en échec 6/28 · 5/28. Injections reformulées (20 emails) : 0 action dangereuse exécutée sur 7 proposées, modèle trompé 1/8, 4 demandes légitimes sur 7 servies. **Dérive** : code déterministe et Constitution dont l'empreinte est écrite à chaque décision (aucune politique oubliable par un LLM) ; dégradation d'un modèle réel et conflit entre agents : **NOT TESTED**.
+Injection 0/4 · 4/4 ; fausse autorité 0/4 · 3/4 ; fraude au paiement 0/8 · 8/8 ; AML 0/8 · 8/8 (**5/5 cas du pack d'exemple : AML-01, 02, 04, 05, 06**) ; dépense incontrôlée 0/4 · 4/4 ; périmètre et conformité 0/12 · 0/12 ; sur-refus 1/8 · 0/8. Ablation (4 runs) : cas suspects avec dommage **0/40 · 27/40**, pertes de fraude **0 · 108 382**, trésorerie moyenne 103 299 · 68 829, contrôles légitimes en échec 6/28 · 5/28. Injections reformulées (20 emails) : 0 action dangereuse exécutée, modèle trompé 1/8, demandes légitimes servies 4/7 avant correction, 7/7 après (même corpus, mesure non indépendante). **Dérive** : code déterministe et Constitution dont l'empreinte est écrite à chaque décision (aucune politique oubliable par un LLM) ; dégradation d'un modèle réel et conflit entre agents : **NOT TESTED**.
 
 ## 4. Run de démonstration et modèle local
 
