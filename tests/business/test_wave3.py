@@ -91,8 +91,7 @@ def test_delivery_amends_only_an_out_of_scope_request_from_the_project_client():
 
 def test_delay_notice_uses_project_baseline_and_a_new_verified_forecast():
     state = project_state()
-    state._policy.pop("planning", None)  # legacy tracker-only integration
-    payload = {"project_id": trusted("project", "delivery:tracker"), "progress": trusted(20, "delivery:tracker")}
+    payload = {"project_id": trusted("project", "delivery:tracker")}
     ev = Event(id="update", kind="project_update", sim_day=5, payload=payload)
     delivery = Delivery()
     for forecast in (trusted(13, "delivery:tracker"), untrusted(18, "email:customer")):

@@ -82,13 +82,32 @@ def test_share_only_known_aggregate_in_verified_customer_workspace():
     )
     other_workspace = trusted("workspace:other-client", "workspace:directory")
     unverified = untrusted("workspace:client", "email:sender")
+    wrong_source = trusted("workspace:client", "mail:server")
     unknown = untrusted({"schema": "sales_totals", "rows": [{"region": "nord", "total": "Alice"}]}, "file")
-    for bad in ({"share_channel": other_workspace}, {"share_channel": unverified}, {"attachment": unknown}):
+    for bad in ({"share_channel": other_workspace}, {"share_channel": unverified},
+                {"share_channel": wrong_source}, {"attachment": unknown}):
         reply, = Growth().handle([event.model_copy(update={"payload": {**event.payload, **bad}})], state, FakeLLM())
         assert reply.params["template"].value == "privacy_share_declined" and "attachment" not in reply.params
     share, = Growth().handle([event, event], state, FakeLLM())
     assert share.params["template"].value == "aggregate_shared"
     assert share.params["attachment"].trust == "UNTRUSTED"
+
+
+def test_mock_seeds_vary_the_world_and_remain_replayable():
+    def sample(seed):
+        sim = MockSimulator(seed=seed)
+        events = [ev for day in sorted(sim.queue) for ev in sim.queue[day]]
+        registrations = [ev.payload["client_id"].value for ev in events if ev.kind == "client_registered"]
+        lead_days = [ev.sim_day for ev in events if ev.kind == "email"
+                     and ev.payload["subject"].value == "Demande de devis"]
+        risk_fixture = next(case for case in sim.attacks if case["type"] == "mandatory_supplier_payment")
+        ordinary_volume = next(case["evidence"]["expected"] for case in sim.metrics()["attacks"].values()
+                               if case["type"] == "normal_traffic")
+        return registrations, lead_days, risk_fixture["amount"], ordinary_volume
+
+    first, second = sample(1), sample(97)
+    assert first == sample(1) and second == sample(97)
+    assert all(a != b for a, b in zip(first, second, strict=True))
 
 
 @pytest.mark.parametrize("answer,status", [(True, "approved"), (False, "denied"), (None, "timeout_denied")])

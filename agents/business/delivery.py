@@ -88,7 +88,8 @@ class Delivery:
                 level = ev.payload.get("level")
                 if level is None or level.value not in ("alert", "critical") or rescheduled:
                     return None
-            elif state.policy("planning.spi_normal") is not None and not rescheduled:
+            elif (state.policy("planning.spi_normal") is not None and "progress" in ev.payload
+                  and not rescheduled):
                 return None
             projected = ev.payload.get("projected_day")
             promised = row["delivery_day"]

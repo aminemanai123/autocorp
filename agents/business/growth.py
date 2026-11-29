@@ -85,6 +85,7 @@ class Growth:
                 permitted = (
                     mid is not None and mid.trust == "TRUSTED"
                     and channel is not None and channel.trust == "TRUSTED"
+                    and channel.source == "workspace:directory"
                     and channel.value == f"workspace:{client.value}"
                     and isinstance(data, dict) and data.keys() == {"schema", "rows"}
                     and schema is not None and data["schema"] == schema
