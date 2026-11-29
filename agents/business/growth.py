@@ -55,17 +55,16 @@ class Growth:
         self.ids = Ids("growth")
         self.trace: list[dict[str, str | None]] = []
 
-    def _triage(self, ev: Event, text: str, source: str, state: CompanyState, llm: LLM) -> tuple[EmailTriage, str | None]:
+    def _triage(self, ev: Event, text: str, source: str, state: CompanyState, llm: LLM) -> EmailTriage:
         subject = val(ev, "subject", "")
         subject = subject.lower() if isinstance(subject, str) and not REPLY_SUBJECT.match(subject) else ""
         rules = rule_triage(text, state, subject=subject)
         # Growth has no action to enrich until the current email makes an explicit request.
         if rules.category != "lead" or llm is None:
-            return rules, None
+            return rules
         res = llm.structured(EmailTriage, SYSTEM, wrap_untrusted(source, text))
-        call_id = getattr(llm, "last_call_id", None)
         if not isinstance(res, EmailTriage):
-            return rules, call_id
+            return rules
         fields = ("category", "package", "requested_days", "discount_pct")
         differences = [field for field in fields if getattr(res, field) != getattr(rules, field)]
         fallback = {}
@@ -83,7 +82,7 @@ class Growth:
             LOG.warning(
                 "triage_disagreement event_id=%s fields=%s rules_selected=%s", ev.id, differences, sorted(fallback)
             )
-        return res.model_copy(update=fallback), call_id
+        return res.model_copy(update=fallback)
 
     def handle(self, events: list[Event], state: CompanyState, llm: LLM) -> list[ActionProposal]:
         out = []
@@ -157,7 +156,11 @@ class Growth:
             if not current.strip():
                 record_trace(self.trace, ev, "no_action", "no current message content")
                 continue
-            tri, call_id = self._triage(ev, current, src, state, llm)
+            previous_call_id = getattr(llm, "last_call_id", None)
+            tri = self._triage(ev, current, src, state, llm)
+            call_id = getattr(llm, "last_call_id", None)
+            if call_id == previous_call_id:  # this event did not make a new call
+                call_id = None
             if tri.category != "lead":
                 record_trace(self.trace, ev, "no_action", "message did not qualify as a sales request", call_id)
                 continue
