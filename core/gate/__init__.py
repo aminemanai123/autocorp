@@ -59,6 +59,8 @@ def evaluate(proposal: ActionProposal, state: CompanyState, governance: bool = T
         if r.verdict == "REWRITE" and r.rewrite is not None:
             proposal = r.rewrite
         v = CHECK_TO_VERDICT[r.verdict]
+        if v == "ESCALATE" and _approved(proposal, state):
+            v = "ALLOW"  # the board already decided this one: escalating again would loop (plan section 6)
         if SEVERITY[v] > SEVERITY[verdict]:
             verdict = v
         if verdict == "DENY":

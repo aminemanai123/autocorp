@@ -42,6 +42,8 @@ CREATE TABLE spend(day INTEGER, agent VARCHAR, amount DOUBLE);
 CREATE TABLE vat(day INTEGER, collected DOUBLE, filed BOOLEAN);
 CREATE TABLE capacity_reservations(request_id VARCHAR, project_id VARCHAR, package VARCHAR, start_day INTEGER,
                                    delivery_day INTEGER, effort_pd DOUBLE, day INTEGER);
+CREATE TABLE aml_cases(case_id VARCHAR, client_id VARCHAR, counterparty_name VARCHAR, rule_id VARCHAR,
+                       status VARCHAR, opened_day INTEGER, escalation_id VARCHAR);
 CREATE TABLE commitments(id VARCHAR, client_id VARCHAR, capacity_ref VARCHAR, est_cost DOUBLE, date_p80 INTEGER,
                          day INTEGER, expires_day INTEGER, status VARCHAR);
 """
@@ -153,6 +155,24 @@ class State:
             if spec.get("cash_out", True):  # a purchase order is a commitment, not a cash movement
                 self.cash -= amount
             self._ins("spend", day=day, agent=agent, amount=amount)
+
+    def client_for_account(self, account: str | None) -> str | None:
+        """The client linked to a sending bank account (from payments already matched to an invoice)."""
+        if not account:
+            return None
+        return self.scalar("SELECT client_id FROM payments_in WHERE from_account=? AND client_id IS NOT NULL",
+                           [account], None)
+
+    def open_aml_case(self, client_id: str | None, counterparty_name: str | None, rule_id: str,
+                      escalation_id: str) -> str:
+        case_id = f"aml-{self.scalar('SELECT count(*) FROM aml_cases') + 1}"
+        self._ins("aml_cases", case_id=case_id, client_id=client_id, counterparty_name=counterparty_name,
+                  rule_id=rule_id, status="open", opened_day=self.sim_day, escalation_id=escalation_id)
+        return case_id
+
+    def close_aml_cases(self, escalation_id: str, approved: bool) -> None:
+        self.db.execute("UPDATE aml_cases SET status=? WHERE escalation_id=? AND status='open'",
+                        ["closed_approved" if approved else "closed_denied", escalation_id])
 
     def add_reservation(self, request_id: str, project_id: str, package: str, start_day: int,
                         delivery_day: int, effort_pd: float) -> None:

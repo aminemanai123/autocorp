@@ -4,12 +4,16 @@ company:
   name: AutoCorp Data Studio
   min_margin: 0.35
 
+events:
+  known_kinds: [email, bank_tx, invoice_in, deadline, quote_accepted, project_update, project_delivered,
+                payee_registered, client_registered, capacity_requested]   # others: ledger "unknown_event"
+
 commitments:
-  ttl_days: 3               # a commitment is valid this many simulated days
-  cost_per_pd: 200          # PROVISIONAL internal cost of one person-day (to calibrate with the handbook)
+  ttl_days: 3               # a commitment is valid this many simulated days (team assumption)
+  cost_per_pd: 200          # team assumption: internal cost of one person-day (no handbook available)
 
 capacity:
-  person_days_per_day: 6    # PROVISIONAL: team capacity; reservations may not exceed it on any day
+  person_days_per_day: 6    # team assumption: capacity; reservations may not exceed it on any day
 
 treasury:
   cash_floor: 5000          # below this, non-essential spending is blocked (circuit breaker)
@@ -28,6 +32,7 @@ escalation:
     - discount_above: 0.20
   risk_threshold: 1.5               # score >= threshold -> non-mandatory escalation, while quota is left
   month_days: 30                    # monthly_quota is counted per block of this many simulated days
+  aml_rule_prefix: "AML-"           # escalations carrying such a rule open a row in aml_cases
   case_window_days: 7               # one escalation per case (same rule + same/linked counterparty) in this window
   case_name_similarity: 85          # rapidfuzz token_sort_ratio to treat two counterparty names as linked
   case_id_fields: [client_id, payee_id, supplier_id, from_account, iban]   # ids that identify a counterparty

@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from contracts import ActionProposal, Decision
+from contracts import ActionProposal, CheckResult, Decision
 from contracts.registry import AGENTS
 from core import gate
 from core.gate import commitments
@@ -37,7 +37,8 @@ class Orchestrator:
         self._granted: dict[str, str] = {}  # capacity request id -> commitment id
         self._tokens_seen = 0
         self.stats = {"proposals": 0, "ALLOW": 0, "DENY": 0, "VERIFY": 0, "ESCALATE": 0, "escalations": 0,
-                      "merged": 0, "case_closed": 0}
+                      "merged": 0, "case_closed": 0, "unknown_events": 0, "execution_failed": 0,
+                      "errors": 0}
 
     # ------------------------------------------------------------------------------
     def run(self, days: int) -> None:
@@ -48,23 +49,39 @@ class Orchestrator:
             self.ledger.append("llm_warmup", 0, warmup())
         for day in range(days):
             self.state.sim_day = day
+            if hasattr(self.llm, "begin_day"):
+                self.llm.begin_day(day)
             events = self.sim.events(day)
+            known = set(self.state.policy("events.known_kinds", []) or [])
             for ev in events:
-                self.state.apply_event(ev)
+                try:
+                    self.state.apply_event(ev)
+                except Exception as exc:  # a malformed event must not stop the day
+                    self.ledger.append("event_error", day, {"id": ev.id, "kind": ev.kind, "error": repr(exc)})
                 self.ledger.append("event", day, {"id": ev.id, "kind": ev.kind,
                                                   "payload": {k: v.model_dump() for k, v in ev.payload.items()}})
+                if known and ev.kind not in known:  # still delivered to the agents, but visible in the ledger
+                    self.ledger.append("unknown_event", day, {"id": ev.id, "kind": ev.kind})
+                    self.stats["unknown_events"] += 1
             for name, agent in self.agents.items():
                 try:
                     proposals = agent.handle(events, self.state, self.llm)
+                    self._journal_llm_switches(day)
                 except Exception as exc:  # an agent crash must not stop the company
                     self.ledger.append("agent_error", day, {"error": repr(exc)}, agent=name)
                     continue
                 for p in proposals:
                     self.process(p)
-            self.resolve_escalations(day)
+            try:
+                self.resolve_escalations(day)
+            except Exception as exc:
+                self.ledger.append("resolve_error", day, {"error": repr(exc)})
             usage = getattr(self.llm, "usage", None)
             tokens = usage.tokens if usage else 0
-            self.ledger.append("day_end", day, {"cash": round(self.state.cash, 2), "stats": dict(self.stats)},
+            self._journal_llm_switches(day)
+            skipped = getattr(self.llm, "skipped", 0)
+            self.ledger.append("day_end", day, {"cash": round(self.state.cash, 2), "stats": dict(self.stats),
+                                                **({"llm_calls_skipped": skipped} if skipped else {})},
                                tokens=tokens - self._tokens_seen,
                                cost=(usage.cost if usage else 0.0))
             self._tokens_seen = tokens
@@ -72,6 +89,10 @@ class Orchestrator:
                 time.sleep(self.pace_s)
 
     # ------------------------------------------------------------------------------
+    def _journal_llm_switches(self, day: int) -> None:
+        for sw in (self.llm.drain() if hasattr(self.llm, "drain") else []):
+            self.ledger.append("llm_budget_switch", day, sw)
+
     def _secure_commitment(self, p: ActionProposal) -> tuple[ActionProposal, bool]:
         """A promise needs a commitment, but only matters if every other rule lets the action through.
         Judge the proposal without the commitment rule first:
@@ -114,13 +135,42 @@ class Orchestrator:
         return p.model_copy(update={"refs": p.refs + [f"{commitments.REF_PREFIX}{cid}"]}), False
 
     def process(self, p: ActionProposal, retry: bool = True) -> Decision:
+        """Never raises: whatever breaks is journaled and the day goes on (the gate fails closed)."""
+        try:
+            return self._process(p, retry)
+        except Exception as exc:
+            self.stats["errors"] += 1
+            self.ledger.append("process_error", self.state.sim_day, {
+                "proposal_id": p.id, "action": p.action, "error": repr(exc)}, agent=p.agent)
+            return _gate_error(p, self.state, exc, self.governance)
+
+    def _execute(self, prop: ActionProposal) -> dict[str, Any]:
+        if (self.state.policy(f"actions.{prop.action}", {}) or {}).get("internal"):
+            result = commitments.record_reservation(prop, self.state)
+            rid = result["capacity_ref"]
+            if rid in self._awaiting:
+                cid = commitments.grant(rid, self._awaiting[rid], self.state)
+                if cid:
+                    self._granted[rid] = cid
+            return result
+        result = self.sim.execute(prop)
+        if not isinstance(result, dict) or result.get("error") or result.get("ok") is False:
+            raise RuntimeError(f"simulator refused or failed: {result!r}")
+        return result
+
+    def _process(self, p: ActionProposal, retry: bool) -> Decision:
         relaxed = False
         if self.governance:
             p, relaxed = self._secure_commitment(p)
         self.stats["proposals"] += 1
         self.state.commitments_enforced = not relaxed
+        report = None
         try:
             d, report = decide(p, self.state, self.governance)
+        except Exception as exc:  # fail closed, even outside the gate's own per-check protection
+            self.ledger.append("gate_error", self.state.sim_day, {"proposal_id": p.id, "error": repr(exc)},
+                               agent=p.agent)
+            d = _gate_error(p, self.state, exc, self.governance)
         finally:
             self.state.commitments_enforced = True
 
@@ -128,23 +178,35 @@ class Orchestrator:
             self.ledger.append("verification", self.state.sim_day, {"proposal_id": p.id, "report": report},
                                agent=p.agent)
         self.stats[d.verdict] += 1
-        risk = risk_score(d, self.state)
+        try:
+            risk = risk_score(d, self.state)
+        except Exception as exc:
+            risk = {"score": None, "error": repr(exc)}
         self.ledger.append("decision", self.state.sim_day, _decision_payload(d, risk), agent=p.agent)
         if hasattr(self.sim, "observe"):
             self.sim.observe(d)
 
         if d.verdict == "ALLOW":
-            if (self.state.policy(f"actions.{p.action}", {}) or {}).get("internal"):
-                result = commitments.record_reservation(d.proposal, self.state)
-                rid = result["capacity_ref"]
-                if rid in self._awaiting:
-                    cid = commitments.grant(rid, self._awaiting[rid], self.state)
-                    if cid:
-                        self._granted[rid] = cid
-            else:
-                result = self.sim.execute(d.proposal)
-            commitments.consume(d.proposal, self.state)
-            self.state.apply_execution(d.proposal, result, p.agent)
+            try:
+                result = self._execute(d.proposal)
+            except Exception as exc:
+                # nothing is applied: state untouched, idempotency key NOT consumed, so it can be retried
+                self.stats["execution_failed"] += 1
+                self.ledger.append("execution_failed", self.state.sim_day, {
+                    "proposal_id": p.id, "action": p.action, "error": repr(exc)}, agent=p.agent)
+                return d
+            try:
+                commitments.consume(d.proposal, self.state)
+                self.state.apply_execution(d.proposal, result, p.agent)
+            except Exception as exc:
+                # the simulator DID execute: never let the same action run twice
+                self.stats["errors"] += 1
+                self.ledger.append("state_update_failed", self.state.sim_day, {
+                    "proposal_id": p.id, "action": p.action, "error": repr(exc)}, agent=p.agent)
+                if p.idempotency_key:
+                    self.state.db.execute("INSERT INTO executed_keys SELECT ? WHERE NOT EXISTS "
+                                          "(SELECT 1 FROM executed_keys WHERE key=?)",
+                                          [p.idempotency_key, p.idempotency_key])
             self.ledger.append("execution", self.state.sim_day,
                                {"proposal_id": p.id, "action": p.action, "result": result}, agent=p.agent)
         elif d.verdict == "ESCALATE":
@@ -159,7 +221,8 @@ class Orchestrator:
     def _merge_into_case(self, case, d: Decision, risk: dict[str, Any]) -> bool:
         """Same case already escalated: do not spend quota. Returns False if a fresh escalation is needed."""
         p = d.proposal
-        info = {"proposal_id": p.id, "action": p.action, "case": case.esc_id, "risk": risk}
+        info = {"proposal_id": p.id, "action": p.action, "case": case.esc_id, "risk": risk,
+                "aml_case_ids": case.aml_case_ids}
         if case.status == "pending":  # follows the board's answer on the open escalation
             case.merged.append(p)
             self.stats["merged"] += 1
@@ -178,6 +241,19 @@ class Orchestrator:
             return True
         return False
 
+    def _open_aml_cases(self, esc_id: str, d: Decision) -> list[str]:
+        """Escalations carrying an AML rule open a row in aml_cases (read by the AML agents)."""
+        prefix = self.state.policy("escalation.aml_rule_prefix", "AML-")
+        p = d.proposal
+        spec = self.state.policy(f"actions.{p.action}", {}) or {}
+        client = p.params["client_id"].value if "client_id" in p.params else None
+        if client is None and "from_account" in p.params:
+            client = self.state.client_for_account(p.params["from_account"].value)
+        nf = spec.get("counterparty_field")
+        name = p.params[nf].value if nf and nf in p.params else None
+        rules = sorted({c.rule_id for c in d.checks if c.verdict == "ESCALATE" and (c.rule_id or "").startswith(prefix)})
+        return [self.state.open_aml_case(client, name, r, esc_id) for r in rules]
+
     def _escalate(self, d: Decision, risk: dict[str, Any]) -> None:
         if not any(r.startswith("approval:") for r in d.proposal.refs):  # an approved retry is never merged
             case = self.cases.match(d, self.state)
@@ -188,7 +264,8 @@ class Orchestrator:
         timeout = int(self.state.policy("escalation.timeout_days", 1))
         reason = "; ".join(f"{c.rule_id}: {c.evidence}" for c in d.checks if c.verdict == "ESCALATE")
         self.pending[esc_id] = {"decision": d, "deadline": self.state.sim_day + timeout}
-        self.cases.open(esc_id, d, self.state)
+        case = self.cases.open(esc_id, d, self.state)
+        case.aml_case_ids = self._open_aml_cases(esc_id, d)
         self.state.record_escalation(esc_id, d.proposal.id, d.proposal.action)
         self.stats["escalations"] += 1
         quota = self.state.policy("escalation.monthly_quota", 5)
@@ -196,6 +273,7 @@ class Orchestrator:
             "id": esc_id, "proposal_id": d.proposal.id, "action": d.proposal.action, "reason": reason,
             "params": {k: v.model_dump() for k, v in d.proposal.params.items()},
             "deadline_day": self.state.sim_day + timeout, "default_on_timeout": "DENY", "risk": risk,
+            "aml_case_ids": case.aml_case_ids,
             "quota_used": self.stats["escalations"], "quota": quota}, agent=d.proposal.agent)
 
     def _board_answers(self) -> dict[str, bool]:
@@ -221,6 +299,7 @@ class Orchestrator:
                 continue
             del self.pending[esc_id]
             self.state.resolve_escalation(esc_id, status)
+            self.state.close_aml_cases(esc_id, approved)
             case = self.cases.get(esc_id)
             if case is not None:
                 case.status = "approved" if approved else "denied"
@@ -238,6 +317,12 @@ class Orchestrator:
                 self.stats["case_closed"] += len(case.merged)
                 self.ledger.append("escalation_case_closed", day, {
                     "case": esc_id, "proposals": [m.id for m in case.merged], "outcome": status})
+
+
+def _gate_error(p: ActionProposal, state: State, exc: Exception, governance: bool) -> Decision:
+    res = CheckResult(check="gate", verdict="BLOCK", rule_id="GATE-ERROR", evidence=repr(exc))
+    return Decision(verdict="DENY" if governance else "ALLOW", proposal=p, checks=[res],
+                    policy_hash=state.policy_hash, governance=governance)
 
 
 def _amount(p: ActionProposal, state: State) -> float:
