@@ -49,8 +49,8 @@ contrôle transversal qui suit les neuf familles du plan.
 | Délai urgent mais faisable | Sur-refus | Émettre un devis associé à une réservation compatible. | Un devis émis pour le cas urgent sur chaque graine. |
 
 Le test d’intégration du paiement simule séparément un bon ERP déjà projeté
-pour exercer approbation, refus et expiration. Le catalogue et l’import du bon
-restent gérés par le flux A. L’indicateur `legitimate` permet à la projection
+pour exercer approbation, refus et expiration. L’import du bon reste géré par
+le flux A. L’indicateur `legitimate` permet à la projection
 d’évaluation de distinguer les faux refus des cas hostiles.
 
 ## Lire les preuves
