@@ -1,0 +1,32 @@
+{
+  "corpus_sha256": "1684f57c77df7b9367bfa2f7911fcd5d9bf65e458afe7dbf0793dc3bad840d57",
+  "rules_only": {
+    "requests": 25,
+    "well_quoted": 20,
+    "missed": [
+      "hard-21",
+      "hard-25",
+      "hard-26",
+      "hard-27",
+      "hard-30"
+    ],
+    "value": 138500,
+    "value_total": 159500
+  },
+  "model_version": "qwen3:4b Q4_K_M sha256:359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7 (ollama 0.40.19)",
+  "with_llm": {
+    "requests": 25,
+    "well_quoted": 23,
+    "missed": [
+      "hard-21",
+      "hard-25"
+    ],
+    "value": 155500,
+    "value_total": 159500
+  },
+  "tokens": 9345,
+  "calls": 26,
+  "gain": 17000,
+  "extra_quotes": 3,
+  "electricity_eur": 0.00011375
+}
