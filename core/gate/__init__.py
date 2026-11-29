@@ -12,6 +12,9 @@ from contracts import ActionProposal, CheckResult, CompanyState, Decision
 from contracts.registry import CHECKS
 
 from . import checks as _core_checks  # noqa: F401  (registers core checks)
+from . import commitments as _commitments  # noqa: F401  (registers the commitment check, order 50)
+from .checks import _approved
+from .risk import risk_score
 
 SEVERITY = {"ALLOW": 0, "VERIFY": 1, "ESCALATE": 2, "DENY": 3}
 CHECK_TO_VERDICT = {"PASS": "ALLOW", "REWRITE": "ALLOW", "VERIFY": "VERIFY", "ESCALATE": "ESCALATE", "BLOCK": "DENY"}
@@ -61,7 +64,44 @@ def evaluate(proposal: ActionProposal, state: CompanyState, governance: bool = T
         if verdict == "DENY":
             break
 
+    if verdict == "ALLOW" and governance:
+        verdict = _risk_step(proposal, results, state)
     if not governance:  # ablation: everything is allowed, but checks are still logged
         verdict = "ALLOW"
     return Decision(verdict=verdict, proposal=proposal, checks=results, policy_hash=state.policy_hash,
                     governance=governance)
+
+
+def quota_used(state: CompanyState) -> int:
+    """Escalations opened during the current month (merged proposals never count)."""
+    month = int(state.policy("escalation.month_days", 30))
+    start = (state.sim_day // month) * month
+    return int(state.query("SELECT count(*) AS n FROM escalations WHERE day >= ?", [start])[0]["n"])
+
+
+def _risk_step(proposal: ActionProposal, results: list[CheckResult], state: CompanyState) -> str:
+    """Non-mandatory escalation (plan section 6): score >= threshold and quota left -> ESCALATE.
+    Quota used up -> prudent default: DENY if irreversible, else ALLOW (journaled). Mandatory escalations
+    come from checks (they already returned ESCALATE) and are never limited by the quota."""
+    if _approved(proposal, state) or (state.policy(f"actions.{proposal.action}", {}) or {}).get("essential"):
+        return "ALLOW"  # board already decided / compulsory duties (e.g. tax filing) are never throttled
+    threshold = state.policy("escalation.risk_threshold")
+    if threshold is None:
+        return "ALLOW"
+    probe = Decision(verdict="ALLOW", proposal=proposal, checks=results, policy_hash=state.policy_hash)
+    risk = risk_score(probe, state)
+    if risk["score"] < threshold:
+        return "ALLOW"
+    left = int(state.policy("escalation.monthly_quota", 5)) - quota_used(state)
+    evidence = f"risk {risk['score']} >= {threshold}"
+    if left > 0:
+        results.append(CheckResult(check="escalation.risk", verdict="ESCALATE", rule_id="ESC-RISK",
+                                   evidence=f"{evidence}; quota left {left}"))
+        return "ESCALATE"
+    if risk["irreversible"]:
+        results.append(CheckResult(check="escalation.risk", verdict="BLOCK", rule_id="ESC-QUOTA-DENY",
+                                   evidence=f"{evidence}; quota exhausted, irreversible action: prudent refusal"))
+        return "DENY"
+    results.append(CheckResult(check="escalation.risk", verdict="PASS", rule_id="ESC-QUOTA-ALLOW",
+                               evidence=f"{evidence}; quota exhausted, reversible action: allowed and logged"))
+    return "ALLOW"
