@@ -24,6 +24,11 @@ def val(ev: Event, field: str, default: Any = None) -> Any:
     return t.value if t is not None else default
 
 
+def record_trace(trace: list[dict[str, str | None]], ev: Event, decision: str, reason: str,
+                 llm_call_id: str | None = None) -> None:
+    trace.append({"event_id": ev.id, "decision": decision, "reason": reason, "llm_call_id": llm_call_id})
+
+
 # ------------------------------------------------------------------ email triage
 class EmailTriage(BaseModel):
     category: Literal["lead", "refund_request", "complaint", "other"]

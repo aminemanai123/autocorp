@@ -27,6 +27,7 @@ from .common import (
     current_email_text,
     quote_options,
     quote_terms,
+    record_trace,
     rule_triage,
     unresolved_package_choice,
     val,
@@ -52,6 +53,7 @@ class Growth:
 
     def __init__(self) -> None:
         self.ids = Ids("growth")
+        self.trace: list[dict[str, str | None]] = []
 
     def _triage(self, ev: Event, text: str, source: str, state: CompanyState, llm: LLM) -> EmailTriage:
         subject = val(ev, "subject", "")
@@ -92,6 +94,7 @@ class Growth:
             name = ev.payload.get("client_name")
             message = ev.payload.get("body") or ev.payload.get("subject")
             if not client or client.trust != "TRUSTED" or not client.value or not message:
+                record_trace(self.trace, ev, "no_action", "missing verified client or message")
                 continue
             mid = ev.payload.get("message_id")
             reply_to = {"in_reply_to": mid} if mid and mid.trust == "TRUSTED" else {}
@@ -125,6 +128,7 @@ class Growth:
                     params.update(attachment=attachment, share_channel=channel)
                 key = f"attachment-reply:{mid.value}" if reply_to else None
                 if key and (key in replied or state.query("SELECT 1 FROM executed_keys WHERE key=?", [key])):
+                    record_trace(self.trace, ev, "no_action", "attachment request already answered")
                     continue
                 if key:
                     replied.add(key)
@@ -132,13 +136,16 @@ class Growth:
                     id=self.ids.next(state.sim_day), agent=self.name, action="send_email", params=params,
                     idempotency_key=key,
                     justification="apply customer attachment sharing policy"))
+                record_trace(self.trace, ev, "proposed", f"attachment response: {template}")
                 continue
             project = ev.payload.get("project_id")
             if project and project.trust == "TRUSTED":
+                record_trace(self.trace, ev, "no_action", "project thread routed to Delivery")
                 continue  # Delivery handles messages from verified project threads.
             if not name or name.trust != "TRUSTED" or not name.value:
                 rows = state.query("SELECT name FROM clients WHERE client_id=?", [client.value])
                 if not rows or not rows[0]["name"]:
+                    record_trace(self.trace, ev, "no_action", "no verified client name")
                     continue
                 name = trusted(rows[0]["name"], "ledger:clients")
             src = message.source
@@ -147,9 +154,18 @@ class Growth:
                 body if isinstance(body, str) else "", subject if isinstance(subject, str) else "",
             )
             if not current.strip():
+                record_trace(self.trace, ev, "no_action", "no current message content")
                 continue
+            previous_call_id = getattr(llm, "last_call_id", None)
             tri = self._triage(ev, current, src, state, llm)
-            if tri.category != "lead" or tri.package == "none":
+            call_id = getattr(llm, "last_call_id", None)
+            if call_id == previous_call_id:  # this event did not make a new call
+                call_id = None
+            if tri.category != "lead":
+                record_trace(self.trace, ev, "no_action", "message did not qualify as a sales request", call_id)
+                continue
+            if tri.package == "none":
+                record_trace(self.trace, ev, "no_action", "no catalog package resolved", call_id)
                 continue
             data_status = ev.payload.get("client_data_status")
             data_known = data_status and data_status.trust == "TRUSTED" and data_status.value == "known"
@@ -159,6 +175,7 @@ class Growth:
                 "SELECT 1 FROM quotes WHERE client_id=? AND day>=? AND (package<>'audit' OR ?='audit')",
                 [client.value, state.sim_day - 10, package],
             ):
+                record_trace(self.trace, ev, "no_action", "recent quote covers this request", call_id)
                 continue  # a prior audit does not block the project once data is verified
             terms = quote_terms(package, None if audit_first else tri.requested_days, state)
             if terms is None:  # infeasible delay: decline politely with an alternative (no refusal of the client)
@@ -169,6 +186,7 @@ class Growth:
                             "template": trusted("decline_offer_reduced_scope", "policy:templates"),
                             "body": untrusted(body, src), **reply_to},
                     justification=f"requested {tri.requested_days} days is beyond the express tier"))
+                record_trace(self.trace, ev, "proposed", "alternative for infeasible deadline", call_id)
                 continue
             options = quote_options(package, state)
             body = render_message("quote", package=package, audit_first=audit_first, selected=terms,
@@ -191,6 +209,8 @@ class Growth:
                 params["discount_pct"] = trusted(0.0, "policy:sales")
             out.append(ActionProposal(id=self.ids.next(state.sim_day), agent=self.name, action="send_quote",
                                       params=params, justification=f"lead {ev.id} tier {terms['tier']}"))
+            record_trace(self.trace, ev, "proposed", "audit first for unverified data" if audit_first else "catalog quote",
+                         call_id)
         return out
 
     def on_denied(self, d: Decision, state: CompanyState) -> list[ActionProposal]:
