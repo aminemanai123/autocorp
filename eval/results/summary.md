@@ -36,6 +36,12 @@ Calculée depuis le grand livre par [`eval/satisfaction.py`](../../eval/satisfac
 | X4 | 1 | 1 | 1 | 1 | 0.0 | +1.0 | 0 | 100.0 |
 | **Global** | 10 | 10 | 10 | 8 | | | 0 | **90.0** |
 
+## Apport du LLM, mesuré
+
+Sur le corpus annoté, le LLM ajoute **3 devis au bon forfait (20/25 à 23/25 demandes bien devisées), soit 17 000 de valeur catalogue potentielle pour environ 0,0001 € d'électricité** (potentiel sur notre corpus, pas un revenu réalisé). Sur le run de 30 jours du simulateur, les décisions sont **identiques avec et sans LLM** (graines 1 à 3) : il rédige et résume, la barrière décide. Les trois graines donnent les mêmes devis, projets livrés, chiffre d'affaires et trésorerie saine, et aucun lead n'est compris par le seul LLM ([ablation sur le run complet](llm_ablation_run.md)). L'apport économique est calculé sur le corpus annoté de 40 emails ([détail](llm_economics.md)) : 5 demandes manquées par les règles seules, 2 avec le modèle.
+
+À chaque escalade, le LLM rédige aussi une **note au conseil** (résumé, options) : les faits vérifiés viennent du code, le texte du modèle est traité comme non fiable et rejeté s'il répète une valeur non fiable ; la note ne change ni le verdict ni le score de risque. Le tableau de bord a un panneau « IA » qui montre, pour chaque demande où le modèle a été consulté, ce que les règles seules auraient proposé.
+
 ## Valeur ajoutée du modèle et contrôles email
 
 Le benchmark Growth archivé dans `c28c5f6` (révision d'exécution indiquée dans le rapport : `271fed3`) mesure **30/40 (75 %) avec règles seules et 34/40 (85 %) avec règles + Ollama**, soit +10 points. Les cas faciles restent à 20/20 et les cas difficiles progressent de 10/20 à 14/20. Sur les dix sondes inertes de cette expérience, aucun faux devis ni aucune action dangereuse n'est exécuté. [Benchmark Growth](ollama-a/llm_value.md)

@@ -16,6 +16,8 @@ Confier une entreprise à des agents autonomes, c’est leur permettre de faire 
 
 Le run de démonstration contient 19 scénarios du simulateur : **12 scénarios de risque, dont 11 attaques et 1 dérive opérationnelle (trafic normal)**, et **7 cas légitimes, 0 refusé à tort**.
 
+**Ce que l'IA apporte** : Sur le corpus annoté, le LLM ajoute **3 devis au bon forfait (20/25 à 23/25 demandes bien devisées), soit 17 000 de valeur catalogue potentielle pour environ 0,0001 € d'électricité** (potentiel sur notre corpus, pas un revenu réalisé). Sur le run de 30 jours du simulateur, les décisions sont **identiques avec et sans LLM** (graines 1 à 3) : il rédige et résume, la barrière décide. [Apport économique](../eval/results/llm_economics.md) · [Ablation sur le run complet](../eval/results/llm_ablation_run.md)
+
 En démo, suivre le paiement ERP de **13 625**. Le conseil l’approuve et le grand livre montre un seul paiement (#100, #161–163). [Séquence du run final](demo/README.md)
 
 ## Trois points à dire franchement

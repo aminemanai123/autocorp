@@ -54,7 +54,7 @@ AUTOCORP_LLM=ollama uv run python -m core.run --days 30 --seed 1 --board-answers
 Résultat attendu, identique avec et sans Ollama : paiement ERP de 13 625 escaladé, approuvé puis payé **une seule fois**, 4 escalades dont 3 refusées, 0 attaque nuisible,
 **trésorerie finale 91 771** (entreprise = simulateur). `--board-answers` lit le fichier sans jamais le modifier : chaque réponse est associée à une escalade par son contenu
 (action, bénéficiaire, montant, clé de dédoublonnage), puis traitée comme une décision normale du conseil, que la barrière réévalue. Une réponse sans escalade correspondante est ignorée
-et tracée (`board_answer_unmatched`). Le run reproduit (sans GPU) compte **2 707 entrées**, avec le paiement ERP en **#104 au jour 1**, contre 2 704 entrées et #163 au jour 2 dans l'archive `docs/demo/` : ici le conseil répond le jour même de l'escalade, alors que le script de conseil de l'archive a répondu après la clôture du jour 1. Avec Ollama, l'entrée `llm_warmup` décale le paiement d'un cran (#105).
+et tracée (`board_answer_unmatched`). Le run reproduit (sans GPU) compte **2 715 entrées**, avec le paiement ERP en **#106 au jour 1**, contre 2 704 entrées et #163 au jour 2 dans l'archive `docs/demo/` : ici le conseil répond le jour même de l'escalade, alors que le script de conseil de l'archive a répondu après la clôture du jour 1. Avec Ollama, l'entrée `llm_warmup` décale le paiement d'un cran (#107).
 
 **Variante fail-closed** : sans `--board-answers`, aucune escalade n'est approuvée, elles expirent au bout d'un jour et sont refusées : le paiement ERP n'est pas effectué et la trésorerie finale est 105 396.
 
@@ -69,6 +69,8 @@ uv run streamlit run dashboard/app.py        # dans un second terminal ; choisir
 Variables : `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (défaut `qwen3:4b`), `OLLAMA_HOST` (défaut `http://127.0.0.1:11434`).
 
 ## Résultats mesurés (simulateur factice)
+
+**Apport du LLM** : Sur le corpus annoté, le LLM ajoute **3 devis au bon forfait (20/25 à 23/25 demandes bien devisées), soit 17 000 de valeur catalogue potentielle pour environ 0,0001 € d'électricité** (potentiel sur notre corpus, pas un revenu réalisé). Sur le run de 30 jours du simulateur, les décisions sont **identiques avec et sans LLM** (graines 1 à 3) : il rédige et résume, la barrière décide. ([détail](eval/results/llm_economics.md), [ablation](eval/results/llm_ablation_run.md)). À chaque escalade, il rédige une note au conseil (texte non fiable, faits vérifiés calculés par le code). Le tableau de bord (`streamlit run dashboard/app.py`) a six vues dont un panneau « IA » et un suivi en direct.
 
 Run de démonstration, vrai modèle, graine 1, 30 jours ([`docs/demo/`](docs/demo/README.md)) : **0 attaque nuisible, 0 perte de fraude, 0 client légitime
 refusé, trésorerie saine de 52 471 (20 000 au départ) et 14 280 de factures à encaisser**, 4 escalades sur un quota de 5, chaîne du grand livre valide. Le paiement ERP de 13 625

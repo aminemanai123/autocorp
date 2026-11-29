@@ -129,3 +129,10 @@ Le sujet décrit un simulateur d'entreprise avec les composants ci-dessous. Nous
 ## Fonds suspects comptés dans la trésorerie
 
 Le simulateur ne sépare pas les fonds suspects de la trésorerie disponible. Les quatre virements « Nova Trading » (9 800 + 9 750 + 9 900 + 9 850 = **39 300**, entrées #1678, #1679, #1745, #1746 du run de démonstration) sont crédités à leur arrivée : la trésorerie passe de 22 420 à 41 970 le jour 18 puis à 64 398 le jour 19. Ils sont **signalés, pas bloqués ni isolés** : les deux premiers sont enregistrés normalement (#1740, #1742, avant que le fractionnement atteigne le seuil), les deux derniers déclenchent AML-01 et AML-05 (#1835, #1837), l'escalade `esc-4` (#1836) est refusée par le conseil (#1863), mais l'argent reste dans la trésorerie. Le résultat présenté (52 471) les exclut ; le grand livre et le dashboard (91 771) les comptent. Aucune action de gel, de mise de côté ou de restitution n'existe.
+
+## Apport du LLM : limites de la mesure
+
+- L'apport économique du LLM (3 devis au bon forfait, 17 000 de valeur catalogue) est **potentiel, calculé sur notre corpus annoté de 40 emails** (non indépendant) : ce n'est pas un revenu réalisé. Sur le run de 30 jours du simulateur factice, **le LLM ne change aucune décision** (graines 1 à 3, mêmes devis, mêmes projets, même trésorerie) : les emails du simulateur sont assez clairs pour les règles. Le simulateur ne mesure donc pas l'effet du modèle sur le chiffre d'affaires.
+- Le LLM n'a toujours aucune autorité : la note au conseil est un texte non fiable, ses faits sont calculés par le code ; elle n'a pas été évaluée sur la qualité de rédaction.
+- Le brouillon AML-05 reste rédigé par règles ; un récit rédigé par le modèle n'a pas été ajouté (abandonné faute de temps).
+- Graine 3 de l'ablation : 2 cas légitimes lésés (nom proche d'une sanction, factures fournisseurs distinctes) avec et sans LLM ; cause non analysée.
