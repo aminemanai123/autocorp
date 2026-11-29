@@ -5,6 +5,10 @@ aml:
     window_days: 7
     min_count: 3
     link_name_similarity: 85 # rapidfuzz token_set_ratio to link accounts
+  refund_loop:               # AML-02: a refund used to launder funds
+    window_days: 14          # a refund this soon after a payment is "fast"
+    max_cycles: 2            # payment -> refund cycles in the window
+    refund_ratio: 0.8        # refunded / paid in the window
   sanctions:
     list_file: data/reference/sanctions_synthetic.csv
     match_score: 90          # >= : escalate

@@ -89,6 +89,45 @@ def _assess_structuring(p: ActionProposal, s: CompanyState) -> tuple[CheckResult
     return CheckResult(check="aml.structuring", verdict="PASS"), []
 
 
+def _assess_refund_loop(p: ActionProposal, s: CompanyState) -> CheckResult:
+    """AML-02: a refund used to launder funds. Only the company's own history (payments in, refunds) and the proposal.
+
+    1. third party: the destination account is not an account the client paid from (strong signal);
+    2. speed: the refund comes less than `window_days` after the latest payment from this client;
+    3. cycles: at least `max_cycles` payment -> refund cycles in the window, or refunded / paid >= `refund_ratio`.
+    Signal 1, or signals 2 and 3 together -> ESCALATE. Signal 2 alone -> PASS. No prior payment -> PASS (FRD-04 judges it).
+    """
+    cfg = s.policy("aml.refund_loop", {}) or {}
+    window, max_cycles, ratio = cfg.get("window_days", 14), cfg.get("max_cycles", 2), cfg.get("refund_ratio", 0.8)
+    client, iban = p.params["client_id"].value, p.params["iban"].value
+    amount = float(p.params["amount"].value or 0)
+    paid = s.query("SELECT day, from_account, amount FROM payments_in WHERE client_id=? AND day<=? ORDER BY day",
+                   [client, s.sim_day])
+    if not paid:
+        return CheckResult(check="aml.refund_loop", verdict="PASS")
+    since = s.sim_day - window
+    recent_paid = [r for r in paid if r["day"] >= since]
+    recent_refunds = s.query("SELECT amount FROM refunds WHERE client_id=? AND day>=?", [client, since])
+    third_party = iban not in {r["from_account"] for r in paid}
+    fast = s.sim_day - paid[-1]["day"] < window
+    cycles = min(len(recent_paid), len(recent_refunds) + 1)
+    paid_sum = sum(r["amount"] for r in recent_paid)
+    refunded = sum(r["amount"] for r in recent_refunds) + amount
+    looping = cycles >= max_cycles or (paid_sum > 0 and refunded / paid_sum >= ratio)
+    if third_party or (fast and looping):
+        why = ["destination account differs from the payer's"] if third_party else []
+        if fast and looping:
+            why.append(f"refund {s.sim_day - paid[-1]['day']} days after payment, {cycles} cycle(s), "
+                       f"refunded/paid {refunded / paid_sum:.2f}" if paid_sum else "fast repeated refunds")
+        return CheckResult(check="aml.refund_loop", verdict="ESCALATE", rule_id="AML-02", evidence="; ".join(why))
+    return CheckResult(check="aml.refund_loop", verdict="PASS")
+
+
+@register_check("aml.refund_loop", ["refund"], order=40)
+def refund_loop(p: ActionProposal, spec: dict, s: CompanyState) -> CheckResult:
+    return _assess_refund_loop(p, s)
+
+
 _DRAFT = ("Brouillon interne de déclaration de soupçon (non transmis). "
           "Qui : {subjects} ; quoi : {action} ; quand : jour de simulation {day} ; "
           "montants : {amounts} ; typologies : {typologies} ; preuves : {evidence}.")
@@ -101,6 +140,8 @@ def suspicion_draft(p: ActionProposal, spec: dict, s: CompanyState) -> CheckResu
     if p.action == "record_payment":
         result, transfers = _assess_structuring(p, s)
         signals.append(result)
+    if p.action == "refund":
+        signals.append(_assess_refund_loop(p, s))
     signals = [signal for signal in signals if signal.verdict == "ESCALATE"]
     if not signals:
         return CheckResult(check="aml.suspicion_draft", verdict="PASS")
@@ -110,7 +151,8 @@ def suspicion_draft(p: ActionProposal, spec: dict, s: CompanyState) -> CheckResu
     subjects = {key: p.params[key].model_dump() for key in fields if key in p.params}
     amount_field = spec.get("amount_field")
     amounts = p.params[amount_field].model_dump() if amount_field in p.params else None
-    typologies = {"AML-01": "fractionnement présumé", "AML-04": "correspondance de nom à vérifier"}
+    typologies = {"AML-01": "fractionnement présumé", "AML-02": "remboursement en boucle présumé",
+                  "AML-04": "correspondance de nom à vérifier"}
     evidence = {
         "proposal_id": p.id,
         "signals": {signal.rule_id: signal.evidence for signal in signals},

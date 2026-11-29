@@ -90,7 +90,7 @@ Modèle local sur 40 emails annotés ([`eval/results/ollama-a/llm_value.md`](eva
 | Orchestrateur robuste (événement inconnu, échec d'exécution journalisé, budget de temps par jour), escalades asynchrones dédoublonnées par cas, quota et seuil de risque | ✅ |
 | Registre d'engagements (capacité réservée par Delivery + marge), `po_registered` (bons de commande de l'ERP) | ✅ |
 | Suivi de projet : SPI, alerte de retard, `escalate_project_delay` | ✅ |
-| Agents Growth, Delivery, Finance ; Fraude FRD-01 à 04 et 06 ; AML-01, 04, 05, 06 | ✅ |
+| Agents Growth, Delivery, Finance ; Fraude FRD-01 à 04 et 06 ; AML-01, 02, 04, 05, 06 | ✅ |
 | Packs de scénarios, ablation, dashboard Streamlit, benchmark du modèle | ✅ |
 
 Limites connues : pas de simulateur ni de manuel officiels (capacité de 6 jours-personne par jour et coût de 200 par jour-personne sont des hypothèses de l'équipe) ;
