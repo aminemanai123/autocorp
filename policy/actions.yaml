@@ -14,6 +14,12 @@ actions:
     reversible: true
     idempotency: true
     internal: true
+  escalate_project_delay:       # internal, no money: asks the board to rule on a critical project delay
+    allowed_agents: [delivery]
+    sensitive_fields: [project_id, projected_day, promised_day]
+    reversible: true
+    idempotency: true
+    internal: true
   send_email:
     allowed_agents: [growth, finance, delivery]
     sensitive_fields: [recipient_id]
