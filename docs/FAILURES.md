@@ -49,6 +49,9 @@ Avec gouvernance, le simulateur compte 0 faux négatif sur 24 cas suspects et 0 
 - **Dossiers AML et déduplication.** Avant intégration, deux propositions du même groupe de virements au jour 16 consommaient chacune une escalade. Depuis l'intégration, une seule consomme du quota. Le brouillon reste produit par décision, y compris pour les propositions fusionnées. La projection des dossiers ouverts est disponible. Le brouillon est une preuve jointe à l'escalade, sans action de transmission distincte.
 - **AML-06.** Le contrôle sur send_email utilise les dossiers ouverts de la projection du flux A. Il choisit BLOCK pour éviter toute réécriture du message à contrôler de nouveau.
 - **Conseil.** Un refus écrit par la console est consommé et journalisé comme denied. Le flux C vérifie qu'il ne rejoue ni n'exécute l'action. L'orchestrateur ne produit pas de seconde entrée decision pour les refus. Une approbation rejoue la proposition et le test vérifie qu'une interdiction de rôle en vigueur bloque toujours l'exécution.
-- **Trésorerie.** Avant intégration, la projection de l'entreprise était inférieure de 3 000 à la vue du simulateur sur chacun des quatre runs gouvernés. Le correctif du flux A élimine ce double décompte sur les runs ci-dessus. L'alerte de réconciliation reste disponible.
+
+## Trésorerie corrigée
+
+L'ancien écart de **3 000** venait d'un double débit. La projection de l'entreprise déduisait le bon de commande à sa création, puis déduisait de nouveau le paiement fournisseur. Depuis le commit **bb4be6d**, create_po compte toujours dans les contrôles budgétaires et le journal des dépenses, mais cash_out est à false. La trésorerie baisse une seule fois, au paiement par pay_supplier. Les deux vues de trésorerie concordent dans les huit runs de l'ablation finale. L'alerte de réconciliation reste disponible.
 
 Les règles AML ont été figées avant l'évaluation du jeu réservé. Empreinte Git du module AML : ebce293f255ba326617066886c5c2d959005abb9. Aucun réglage n'a été fait à partir de ces résultats.
