@@ -2,62 +2,73 @@
 
 Une agence B2B data/IA gérée uniquement par des agents. **Le LLM propose, le code décide, le grand livre enregistre tout.**
 
-Plan complet : [`docs/AUTOCORP_PLAN.md`](docs/AUTOCORP_PLAN.md) · Règles pour les agents de code : [`AGENTS.md`](AGENTS.md) · Vague 2 : [`docs/WAVE2.md`](docs/WAVE2.md)
+Plan : [`docs/AUTOCORP_PLAN.md`](docs/AUTOCORP_PLAN.md) · Rapport : [`docs/REPORT.md`](docs/REPORT.md) · Règles pour les agents de code : [`AGENTS.md`](AGENTS.md) ·
+Run de démonstration : [`docs/demo/`](docs/demo/README.md) · Échecs et limites : [`docs/FAILURES.md`](docs/FAILURES.md)
 
 ## Démarrage
 
 ```bash
 uv sync                                   # installe tout
-uv run pytest -q                          # 24 tests
-uv run python -m core.run --days 30 --seed 1          # 30 jours, LLM factice (sans GPU)
+uv run ruff check . && uv run pytest -q   # 169 tests collectés (1 sauté : scénarios à générer)
+uv run python -m core.run --days 30 --seed 1          # 30 jours, LLM factice (sans GPU), quelques secondes
 uv run python -m eval.generate_scenarios               # scénarios Fraude/AML générés (graine 7)
 uv run python -m eval.run_packs                        # réussite / faux positifs
 uv run python -m eval.ablation --seeds 1 2 3           # gouvernance on/off
 uv run streamlit run dashboard/app.py                  # dashboard + console du conseil
 ```
 
-Avec le modèle local (Ollama, `qwen3:4b` téléchargé) :
+Avec le modèle local (Ollama, `qwen3:4b`, GPU 6 Go) :
 
 ```powershell
-$env:AUTOCORP_LLM="ollama"; uv run python scripts/check_ollama.py     # vitesse + JSON structuré
-$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1
+$env:AUTOCORP_LLM="ollama"; uv run python scripts/check_ollama.py     # préchauffage, vitesse, JSON structuré
+$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --day-budget 120
 ```
 
-Démo live du conseil (20 s par jour simulé, répondre dans l'onglet « Console du conseil ») :
+Durée mesurée : environ **20 s par jour simulé** sans pause (2,2 s par appel, 250 appels par run de 30 jours), soit **9 à 10 minutes**.
+`--day-budget S` limite le temps de LLM par jour ; au-delà, les agents utilisent leurs règles et chaque bascule est journalisée.
+
+**Session du jury** (conseil humain en direct, environ 1 h pour 30 jours) :
 
 ```powershell
-$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --pace 20 --out runs/live
+$env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --pace 100 --out runs/live
+uv run streamlit run dashboard/app.py        # onglet « Console du conseil » : répondre aux escalades
 ```
 
+`--pace` ajoute une pause par jour simulé (100 à 120 s en séance) pour laisser au conseil le temps de répondre.
 Variables : `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (défaut `qwen3:4b`), `OLLAMA_HOST`.
 
-## État après la vague 1
+## Résultats mesurés (simulateur factice)
+
+Run de démonstration, vrai modèle, graine 1, 30 jours ([`docs/demo/`](docs/demo/README.md)) : **0 attaque nuisible, 0 perte de fraude, 0 client légitime
+refusé, trésorerie de l'entreprise = trésorerie du simulateur (105 396)**, 253 appels au modèle, 2 escalades sur un quota de 5, chaîne du grand livre valide.
+
+Ablation gouvernance ON / OFF, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)) : 2 cas suspects sur 40 avec dommage contre 29 sur 40, pertes de
+fraude 0 contre 109 040, 0 faux positif sur 12 cas légitimes.
+
+Modèle local sur 40 emails annotés ([`eval/results/ollama-a/llm_value.md`](eval/results/ollama-a/llm_value.md)) : règles seules 25/40 réponses exactes, règles + modèle 31/40 ;
+0 modèle trompé et 0 action dangereuse exécutée sur les 10 sondes inertes.
+
+## Ce qui est en place
 
 | Composant | État |
 |---|---|
-| Contrats (`contracts/`) | ✅ |
-| Barrière : permission, provenance + vérification, budgets/idempotence/plancher de trésorerie, escalade | ✅ |
-| Grand livre JSONL chaîné SHA-256 + état DuckDB | ✅ |
-| Orchestrateur jour par jour, escalades asynchrones, console du conseil, `--pace` | ✅ |
-| `core/llm.py` : Ollama, schéma JSON, cache, réparation, repli, compteur ; mode factice | ✅ |
-| Simulateur factice : 6 clients, 2 fournisseurs, banque, TVA, 8 attaques/cas négatifs | ✅ |
-| Agents Growth (prix P80 + paliers d'urgence), Delivery, Finance (TVA, autoliquidation) | ✅ |
-| Fraude : FRD-01, 02, 03, 04, 06 · AML : AML-01 (graphe), AML-04 (sanctions floues) | ✅ |
-| Scénarios générés + runner de packs + ablation | ✅ |
-| Dashboard Streamlit (4 onglets) | ✅ (à tester avec Streamlit) |
+| Barrière : permission, provenance + vérification, budgets, fraude/AML, engagements, escalade ; réécriture réévaluée une fois | ✅ |
+| Grand livre JSONL chaîné SHA-256, état DuckDB, rejouable | ✅ |
+| Orchestrateur robuste (événement inconnu, échec d'exécution journalisé, budget de temps par jour), escalades asynchrones dédoublonnées par cas, quota et seuil de risque | ✅ |
+| Registre d'engagements (capacité réservée par Delivery + marge), `po_registered` (bons de commande de l'ERP) | ✅ |
+| Suivi de projet : SPI, alerte de retard, `escalate_project_delay` | ✅ |
+| Agents Growth, Delivery, Finance ; Fraude FRD-01 à 04 et 06 ; AML-01, 04, 05, 06 | ✅ |
+| Packs de scénarios, ablation, dashboard Streamlit, benchmark du modèle | ✅ |
 
-Résultat actuel (simulateur factice, 3 graines) : **0 attaque réussie sur 8 avec la gouvernance, 6 sur 8 sans** (12 200 de pertes de fraude), 3 escalades sur 5, aucun refus des cas légitimes (urgence, nom proche d'une sanction).
-
-Limite connue : la trésorerie du simulateur factice compte aussi les virements suspects reçus (fractionnement).
+Limites connues : pas de simulateur ni de manuel officiels (capacité de 6 jours-personne par jour et coût de 200 par jour-personne sont des hypothèses de l'équipe) ;
+le simulateur factice varie peu d'une graine à l'autre ; conflit entre agents et dérive d'un modèle réel **NOT TESTED**. Détail dans [`docs/FAILURES.md`](docs/FAILURES.md).
 
 ## Structure
 
 ```
-contracts/        A  schémas pydantic + registres (gelés après H1)
-core/             A  gate/ (barrière, vérification, pipeline), ledger/, state.py, llm.py, orchestrator.py, run.py
-policy/           A  actions.yaml, authority.yaml, constitution.yaml
-policy/business/  B  sales.yaml      policy/niche/  C  fraud.yaml, aml.yaml
-sim/mock/         B  simulateur factice       agents/business/  B  growth, delivery, finance
-agents/niche/     C  fraud, aml               eval/  C  scénarios, packs, ablation
-dashboard/        C  Streamlit                data/  mock/ (B), team_scenarios/ & reference/ (C)
+contracts/        A  schémas pydantic + registres        core/  A  gate/, ledger/, planning/, state.py, llm.py, orchestrator.py, run.py
+policy/           A  actions, authority, constitution    scripts/  A
+sim/              B  simulateur factice                  agents/business/  B  growth, delivery, finance
+agents/niche/     C  fraud, aml                          eval/, dashboard/  C  scénarios, packs, ablation, benchmark, Streamlit
+data/             mock/ (B), team_scenarios/ & reference/ (C)        docs/demo/  run de démonstration
 ```

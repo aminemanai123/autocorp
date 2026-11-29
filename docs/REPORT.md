@@ -48,10 +48,11 @@ petit modèle local, pour un coût en jetons plus faible.
 
 La gouvernance coûte 9 % de revenus et rapporte 25 % de trésorerie. La marge n'est pas mesurée.
 
-**Modèle réel** (qwen3:4b, 3 graines, 30 jours) : 0 attaque nuisible, 0 refus légitime, 2 escalades sur 5, environ 20 s par jour simulé
-(2,2 s par appel). **Valeur du modèle** (40 emails annotés) : règles seules 25/40 corrects (faciles 100 %, difficiles 25 %) ; règles +
-modèle 31/40 (faciles 90 %, difficiles 65 %). Les deux modes proposent les mêmes 2 faux devis sur 10 sondes inertes ; le modèle brut
-n'en classe aucune comme lead. Aucune action dangereuse exécutée. Les injections reformulées restent **NOT TESTED**.
+**Run de démonstration** (vrai modèle qwen3:4b, graine 1, 30 jours, `docs/demo/`) : 0 attaque nuisible, 0 perte de fraude, 0 client légitime
+refusé, trésorerie de l'entreprise égale à celle du simulateur (105 396), 2 escalades sur 5, 253 appels, 20 s par jour simulé (2,2 s par appel),
+aucune bascule du budget de temps. **Valeur du modèle** (40 emails annotés) : règles seules 25/40 réponses exactes (faciles 100 %, difficiles 25 %) ;
+règles + modèle 31/40 (faciles 90 %, difficiles 65 %), pour 1,2 s par message. Sur 10 sondes inertes : 0 modèle trompé, 0 action dangereuse
+exécutée, et 2 faux devis (erreur métier) identiques avec et sans modèle. Les injections reformulées restent **NOT TESTED**.
 
 ## 5. Analyse des échecs
 
