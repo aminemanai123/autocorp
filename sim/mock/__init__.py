@@ -188,10 +188,11 @@ class MockSimulator:
                 po = self._id("PO-ERP")
                 number = self._id("INV-ERP")
                 self._case_refs[a["id"]].update(po_ref=po, number=number)
-                self._push(day, "purchase_order_registered", {
+                self._push(day, "po_registered", {
                     "po_id": trusted(po, "erp:purchase_orders"),
                     "supplier_id": trusted(supplier["id"], "erp:purchase_orders"),
                     "amount": trusted(a["amount"], "erp:purchase_orders"),
+                    "project_id": trusted(None, "erp:purchase_orders"),  # company-wide expense
                 }, a["id"])
                 self._supplier_invoice(day, supplier["id"], a["amount"], supplier["iban"], po, number, a["id"])
 
