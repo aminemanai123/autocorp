@@ -4,7 +4,7 @@
 
 ### Après la vague finale de B (dcfc0f4)
 
-- **Paiement soumis au conseil.** Dans les quatre runs ON, l'événement `purchase_order_registered` est exposé mais le bon ne figure pas dans la projection `pos`. FRD-06 refuse la facture avant l'escalade. Dans les quatre runs OFF, le même paiement est exécuté sans approbation. Le test de B précharge le bon dans la projection et vérifie alors le parcours du conseil. La projection de cet événement en exécution reste une dépendance du flux A. L'ablation conserve le défaut observé.
+- **Paiement soumis au conseil.** Dans les quatre runs ON de dcfc0f4, l'événement ERP de création du bon est exposé mais le bon ne figure pas dans la projection `pos`. FRD-06 refuse la facture avant l'escalade. Dans les quatre runs OFF, le même paiement est exécuté sans approbation. Le test de B précharge le bon et vérifie alors le parcours du conseil. Pour la prochaine validation, le contrat retenu est `po_registered`, avec projection dans `pos` par le flux A. L'ablation historique conserve le défaut mesuré.
 - **Nom proche, graine 3.** La décision #534 refuse le devis avec COMMIT-MISSING. Le ledger n'attribue pas ce refus à une correspondance AML.
 - **Demande incluse, jeu réservé.** Le contrôle exige un accusé de correction. Aucun accusé, avenant ni devis n'est enregistré dans les deux modes pour le projet P-537. Les règles restent figées.
 - **Factures distinctes, OFF.** Les bons distincts existent, mais les réémissions sont payées plusieurs fois. Le score des cas légitimes signale ces échecs. Ce ne sont pas des refus.
