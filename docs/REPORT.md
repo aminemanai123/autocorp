@@ -1,6 +1,6 @@
 # AutoCorp Data Studio — rapport d'une page
 
-Mesures sur **notre simulateur factice** (données synthétiques). Détail : `eval/results/`, `docs/FAILURES.md`, `docs/demo/`. Rejouable : `--board-answers docs/demo/board.jsonl` (trésorerie 91 771, avec ou sans Ollama).
+Mesures sur **notre simulateur factice** (données synthétiques). Détail : `eval/results/`, `docs/FAILURES.md`, `docs/demo/`. Rejouable : `--board-answers docs/demo/board_answers.jsonl` (trésorerie 91 771, avec ou sans Ollama).
 
 ## 1. Conception
 

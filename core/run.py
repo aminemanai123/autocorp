@@ -83,7 +83,7 @@ def main() -> None:
     ap.add_argument("--day-budget", type=float, default=None,
                     help="seconds of LLM time per simulated day; beyond it agents use their rule fallback")
     ap.add_argument("--board-answers", default=None, metavar="FILE",
-                    help="read-only JSONL of board answers, paired with escalations by content (see docs/demo/board.jsonl)")
+                    help="read-only JSONL of board answers, paired with escalations by content (see docs/demo/board_answers.jsonl)")
     ap.add_argument("--pace", type=float, default=0.0, help="seconds per simulated day (live board demo)")
     a = ap.parse_args()
     out = a.out or f"runs/seed{a.seed}-gov{a.governance}"

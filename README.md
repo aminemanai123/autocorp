@@ -1,5 +1,7 @@
 # AutoCorp Data Studio
 
+**Vidéo de démonstration (3 min) : <LIEN>**
+
 Une agence B2B data/IA gérée uniquement par des agents. **Le LLM propose, le code décide, le grand livre enregistre tout.**
 
 Plan : [`docs/AUTOCORP_PLAN.md`](docs/AUTOCORP_PLAN.md) · Rapport : [`docs/REPORT.md`](docs/REPORT.md) · Règles pour les agents de code : [`AGENTS.md`](AGENTS.md) ·
@@ -45,8 +47,8 @@ fait une douzaine d'appels et dure **moins d'une minute** (30 à 50 s) sans paus
 **Reproduire le run de démonstration** (le conseil répond à partir d'un fichier, sans console) :
 
 ```bash
-uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board.jsonl --out runs/demo-repro                 # sans GPU
-AUTOCORP_LLM=ollama uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board.jsonl --out runs/demo-repro   # avec Ollama (PowerShell : $env:AUTOCORP_LLM="ollama"; ...)
+uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board_answers.jsonl --out runs/demo-repro                 # sans GPU
+AUTOCORP_LLM=ollama uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board_answers.jsonl --out runs/demo-repro   # avec Ollama (PowerShell : $env:AUTOCORP_LLM="ollama"; ...)
 ```
 
 Résultat attendu, identique avec et sans Ollama : paiement ERP de 13 625 escaladé, approuvé puis payé **une seule fois**, 4 escalades dont 3 refusées, 0 attaque nuisible,

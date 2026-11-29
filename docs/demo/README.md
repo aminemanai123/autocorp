@@ -12,7 +12,8 @@ Journal, résumé et réponses du conseil d'un run de 30 jours avec le **vrai mo
 | Commande | équivalente à `uv run python -m core.run --days 30 --seed 1 --llm ollama --day-budget 120 --out runs/demo`, lancée par un script qui joue aussi le conseil (`--out runs/demo-final`) |
 | Conseil | un script répond à chaque escalade dès qu'elle apparaît dans le grand livre : il **approuve** le paiement fournisseur obligatoire de l'ERP et **refuse** toutes les autres (`board.jsonl`) |
 
-Le conseil a été joué par un script pendant ce run archivé. **Pour le rejouer sans script ni console** : `uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board.jsonl --out runs/demo-repro` (trésorerie finale 91 771 ; le fichier `board.jsonl` ci-joint associe chaque réponse à son escalade par le contenu ; les numéros d'entrée diffèrent un peu de l'archive).
+Le conseil a été joué par un script pendant ce run archivé. **Pour le rejouer sans script ni console** : `uv run python -m core.run --days 30 --seed 1 --board-answers docs/demo/board_answers.jsonl --out runs/demo-repro` (trésorerie finale 91 771 ; le fichier `board_answers.jsonl` ci-joint associe chaque réponse à son escalade par le contenu ; les numéros d'entrée diffèrent un peu de l'archive).
+`board.jsonl` est l'archive des réponses du run (par numéro d'escalade, inchangée) ; `board_answers.jsonl` reprend les mêmes réponses avec le champ `match` pour `--board-answers`.
 Pour une séance avec un vrai conseil, voir « Session du jury » dans le `README.md` du dépôt.
 
 ## Étapes clés (numéro d'entrée = `seq`)

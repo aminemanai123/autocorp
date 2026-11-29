@@ -9,7 +9,7 @@ from core.ledger import read_jsonl
 from core.run import load_board_answers, run_simulation
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO_ANSWERS = ROOT / "docs" / "demo" / "board.jsonl"
+DEMO_ANSWERS = ROOT / "docs" / "demo" / "board_answers.jsonl"
 ERP_PAYMENT = {"action": "pay_supplier", "payee_id": "S2", "amount": 13625, "idempotency_key": "pay:S2:INV-ERP-48"}
 
 
@@ -100,3 +100,10 @@ def test_the_run_own_board_file_cannot_be_the_answers_file(tmp_path):
     with pytest.raises(SystemExit):
         run_simulation(1, 1, True, "mock", "fake", out, board_answers=out / "board.jsonl")
     assert (out / "board.jsonl").exists()  # not deleted either
+
+
+def test_the_archived_board_file_is_untouched():
+    """docs/demo/board.jsonl belongs to the archived run (commit 8b65de0): answers with `match` live in board_answers.jsonl."""
+    raw = (ROOT / "docs" / "demo" / "board.jsonl").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(raw).hexdigest().startswith("609d308499cd8615")
+    assert all("match" not in json.loads(line) for line in raw.decode().splitlines())
