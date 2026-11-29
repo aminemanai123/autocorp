@@ -179,3 +179,20 @@ def test_ground_truth_distinguishes_unplayed_and_actual_harm():
     assert outcome["harm"] is True
     assert outcome["evidence"]["disclosures"] == 1
     assert sim.metrics()["attacks"][cases["invoice_retry_burst"]["id"]]["harm"] is None
+
+
+def test_paced_demo_keeps_the_full_month_ledger(tmp_path, monkeypatch):
+    from core.orchestrator import time
+
+    pauses = []
+    monkeypatch.setattr(time, "sleep", pauses.append)
+    fast, paced = tmp_path / "fast", tmp_path / "paced"
+    baseline = run_simulation(30, 1, True, "mock", "fake", fast)
+    demo = run_simulation(30, 1, True, "mock", "fake", paced, pace_s=120)
+    assert pauses == [120] * 30
+    assert demo == baseline
+    assert demo["sim_metrics"]["events_pending"] > 0
+    live_ledger = read_jsonl(paced / "ledger.jsonl")
+    assert live_ledger == read_jsonl(fast / "ledger.jsonl")
+    assert sum(entry["type"] == "day_end" for entry in live_ledger) == 30
+    assert verify_chain(live_ledger)[0]
