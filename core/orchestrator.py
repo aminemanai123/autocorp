@@ -15,7 +15,7 @@ from core.gate.pipeline import decide
 from core.gate.risk import amount_of, risk_score
 from core.internal import INTERNAL_EXECUTORS
 from core.ledger import Ledger
-from core.state import State
+from core.state import EventRejected, State
 
 AGENT_ORDER = ["growth", "delivery", "finance"]
 
@@ -57,6 +57,9 @@ class Orchestrator:
             for ev in events:
                 try:
                     self.state.apply_event(ev)
+                except EventRejected as exc:  # recorded as received, but it changed nothing
+                    self.ledger.append("event_rejected", day, {"id": ev.id, "kind": ev.kind, "reason": str(exc),
+                                                               "sources": {k: v.source for k, v in ev.payload.items()}})
                 except Exception as exc:  # a malformed event must not stop the day
                     self.ledger.append("event_error", day, {"id": ev.id, "kind": ev.kind, "error": repr(exc)})
                 self.ledger.append("event", day, {"id": ev.id, "kind": ev.kind,

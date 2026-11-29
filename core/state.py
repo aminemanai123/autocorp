@@ -63,6 +63,13 @@ def load_policy(policy_dir: Path = POLICY_DIR) -> tuple[dict[str, Any], str]:
     return merged, h.hexdigest()[:16]
 
 
+class EventRejected(Exception):
+    """An event that must not change the company's records (e.g. a trusted-only kind arriving UNTRUSTED)."""
+
+
+PO_FIELDS = ("po_id", "supplier_id", "amount", "project_id")
+
+
 class State:
     def __init__(self, start_cash: float = 20000.0, policy_dir: Path = POLICY_DIR):
         self.db = duckdb.connect(":memory:")
@@ -99,6 +106,15 @@ class State:
 
     def apply_event(self, ev: Event) -> None:
         p = {k: v.value for k, v in ev.payload.items()}
+        if ev.kind == "po_registered":
+            # A purchase order is only real if the ERP says so: all four fields must be TRUSTED.
+            bad = [f for f in PO_FIELDS if f not in ev.payload or ev.payload[f].trust != "TRUSTED"]
+            if bad or type(p["amount"]) not in (int, float):
+                raise EventRejected(f"po_registered refused: missing or untrusted fields {bad or ['amount']}")
+            if not self.query("SELECT 1 FROM pos WHERE po_id=?", [p["po_id"]]):
+                self._ins("pos", po_id=p["po_id"], supplier_id=p["supplier_id"], amount=float(p["amount"]),
+                          project_id=p["project_id"])
+            return
         if ev.kind == "payee_registered":
             self._ins("payees", payee_id=p["payee_id"], name=p["name"], iban=p["iban"])
         elif ev.kind == "client_registered":
