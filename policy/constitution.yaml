@@ -4,6 +4,10 @@ company:
   name: AutoCorp Data Studio
   min_margin: 0.35
 
+events:
+  known_kinds: [email, bank_tx, invoice_in, deadline, quote_accepted, project_update, project_delivered,
+                payee_registered, client_registered, capacity_requested]   # others: ledger "unknown_event"
+
 commitments:
   ttl_days: 3               # a commitment is valid this many simulated days (team assumption)
   cost_per_pd: 200          # team assumption: internal cost of one person-day (no handbook available)
