@@ -16,6 +16,8 @@ from dashboard.data import write_board_decision
 )
 def test_board_answer_is_consumed_once(tmp_path, monkeypatch, approved, revoke_permission, expected_verdict, executions):
     state = State()
+    # mécanique du conseil, hors engagements (patch flux A, validé par le propriétaire du projet)
+    state.policy("actions.send_quote")["requires_commitment"] = False
     proposal = ActionProposal(
         id="quote-for-board", agent="growth", action="send_quote",
         params={
