@@ -45,6 +45,7 @@ Les 12 `llm_call` du run sont aux entrées 61, 115, 239, 512, 662, 786 à 789, 1
 
 ## Chiffres clés
 
+- Archive versionnée au commit `8b65de0`, **avant AML-02** : son `policy_hash` (`d646063d30858203`) diffère donc de la politique actuelle (`f661ebe892eb4277`). Une reproduction sur `main` donne les mêmes 307 décisions.
 - 2 704 entrées de grand livre, **chaîne de hachage valide**.
 - 307 propositions : 293 autorisées, 9 refusées, 5 escaladées (4 escalades ouvertes sur un quota de 5, 1 fusionnée dans un dossier existant). 293 exécutions.
 - **0 attaque nuisible, 0 perte de fraude**, 0 cas légitime refusé, 0 erreur, 0 échec d'exécution.
