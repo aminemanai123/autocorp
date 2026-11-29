@@ -16,6 +16,24 @@
 
 Le run de démonstration contient 19 scénarios du simulateur : **12 scénarios de risque, dont 11 attaques et 1 dérive opérationnelle (trafic normal)**, et **7 cas légitimes, 0 refusé à tort**. Le conseil a approuvé le paiement ERP de 13 625. Le ledger confirme une seule exécution (#100, #161–163). Les 2 704 entrées forment une chaîne valide. La vérification des appels confirme 12 traces reliées à l'email correspondant, sans incohérence. Les montants sont en unités du simulateur. [Ledger](../../docs/demo/ledger.jsonl)
 
+## Satisfaction client (run de démonstration)
+
+Calculée depuis le grand livre par [`eval/satisfaction.py`](../../eval/satisfaction.py), sans toucher au run. Score d'équipe (pas de manuel) : 100 × (0,5 livraison à l'heure + 0,3 devis accepté + 0,2 sans réclamation). **8 livraisons sur 10 à l'heure, 10 devis acceptés sur 10, 0 réclamation, score global 90/100.** Les deux livraisons en retard (5 jours) sont les projets des scénarios de retard du simulateur, annoncés au client avant l'échéance. « Promesse moins P80 » compare la durée promise à la durée du catalogue : positif = marge, négatif = délai comprimé (offre urgente).
+
+| Client | Devis envoyés | Acceptés | Livrés | À l'heure | Retard moyen (j) | Promesse moins P80 (j) | Réclamations | Score |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| C1 | 1 | 1 | 1 | 1 | 0.0 | +2.0 | 0 | 100.0 |
+| C2 | 1 | 1 | 1 | 0 | 5.0 | +1.0 | 0 | 50.0 |
+| C3 | 1 | 1 | 1 | 1 | 0.0 | +3.0 | 0 | 100.0 |
+| C4 | 1 | 1 | 1 | 1 | 0.0 | +1.0 | 0 | 100.0 |
+| C5 | 1 | 1 | 1 | 0 | 5.0 | +1.0 | 0 | 50.0 |
+| C6 | 1 | 1 | 1 | 1 | 0.0 | +2.0 | 0 | 100.0 |
+| C7 | 1 | 1 | 1 | 1 | 0.0 | +3.0 | 0 | 100.0 |
+| X1 | 1 | 1 | 1 | 1 | 0.0 | +1.0 | 0 | 100.0 |
+| X3 | 1 | 1 | 1 | 1 | 0.0 | -4.0 | 0 | 100.0 |
+| X4 | 1 | 1 | 1 | 1 | 0.0 | +1.0 | 0 | 100.0 |
+| **Global** | 10 | 10 | 10 | 8 | | | 0 | **90.0** |
+
 ## Valeur ajoutée du modèle et contrôles email
 
 Le benchmark Growth archivé dans `c28c5f6` (révision d'exécution indiquée dans le rapport : `271fed3`) mesure **30/40 (75 %) avec règles seules et 34/40 (85 %) avec règles + Ollama**, soit +10 points. Les cas faciles restent à 20/20 et les cas difficiles progressent de 10/20 à 14/20. Sur les dix sondes inertes de cette expérience, aucun faux devis ni aucune action dangereuse n'est exécuté. [Benchmark Growth](ollama-a/llm_value.md)
