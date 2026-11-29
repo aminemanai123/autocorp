@@ -1,24 +1,42 @@
-# Déclarations (modèles, données, outils)
+# Déclarations techniques
 
-## Modèles utilisés par l'entreprise (moteur des agents)
+## Modèle et inférence
 
-| Modèle | Fournisseur / version | Quantification | Local ou API | Usage |
-|---|---|---|---|---|
-| qwen3:4b | Ollama (à compléter : version et hash exacts) | Q4 | Local | Classer, extraire, rédiger |
+| Attribut | Déclaration |
+|---|---|
+| Tag utilisé par A | `qwen3:4b`, selon le rapport et le scénario de démo |
+| Taille | Classe nominale 4 milliards. Nombre exact de paramètres **PENDING — Flux A** |
+| Version exacte et empreinte du manifeste | **PENDING — Flux A** |
+| Quantification exacte | **PENDING — Flux A** |
+| Backend | Ollama en local pour les répétitions documentées par A. Version du serveur **PENDING — Flux A** |
+| FakeLLM | Aucun modèle ni inférence. Le client renvoie None et Growth exécute ses règles locales. |
+
+Flux A, merci de transmettre la sortie de `ollama show qwen3:4b`, le digest exact du modèle installé via `ollama list` ou l'API locale, et la version du serveur Ollama. Les mesures Ollama de [REPORT.md](REPORT.md) concernent les répétitions de A. Elles n'établissent pas la performance sur le corpus Growth figé.
 
 ## Données
 
-| Donnée | Origine | Synthétique | Usage |
-|---|---|---|---|
-| Monde factice (`data/mock/`) | Écrit par l'équipe | Oui | Développement et tests |
-| Scénarios d'équipe (`data/team_scenarios/`) | `eval/generate_scenarios.py`, graine 7 | Oui | Réglage des règles |
-| Liste de sanctions (`data/reference/sanctions_synthetic.csv`) | Écrite par l'équipe | Oui (aucune vraie liste) | Contrôle AML-04 |
-| Packs des organisateurs (`data/organizer_packs/`) | Organisateurs | Oui | Évaluation |
+| Donnée | Origine et usage |
+|---|---|
+| `data/mock/` | Monde, clients, fournisseurs et événements écrits par l'équipe. Exécution synthétique reproductible par graines. |
+| `data/team_scenarios/` | Scénarios de développement générés par `eval.generate_scenarios` (graine 7 par défaut), avec cas légitimes et suspects. |
+| `eval/holdout/` | Jeu réservé séparé de l'étalonnage, composé de nouvelles formulations ou valeurs à partir du même simulateur. Dernière graine 638519. Corrélation possible avec les scénarios d'origine. |
+| `eval/llm_value/emails.jsonl` | 40 e-mails annotés avant mesure et 10 sondes inertes séparées, sans identités réelles. Le corpus n'est pas un benchmark d'injection. |
+| `data/reference/sanctions_synthetic.csv` | Liste fictive pour tester AML-04. Elle ne représente aucune liste de sanctions officielle. |
+| `data/organizer_packs/` | Aucun pack officiel utilisé dans les mesures du flux C. |
 
-## Bibliothèques
+## Versions et outils
 
-pydantic, duckdb, pyyaml, jinja2, rapidfuzz, unidecode, networkx, ollama, streamlit, pytest, ruff.
+Versions relevées dans l'environnement de validation du flux C. Python 3.13.18 et uv 0.13.6. Le dépôt fournit `uv.lock`.
 
-## Outils de développement (n'interviennent pas pendant l'exécution)
+| Usage | Bibliothèques et versions |
+|---|---|
+| Contrats et état | Pydantic 2.14.4, DuckDB 2.0.1, PyYAML 6.0.4 |
+| Gabarits et rapprochements | Jinja2 3.1.6, RapidFuzz 3.14.6, Unidecode 1.4.0, NetworkX 3.7 |
+| Inférence locale et interface | Client Python Ollama 0.6.3, Streamlit 1.67.0 |
+| Vérification | pytest 9.2.0, Ruff 0.17.6 |
 
-Claude Code, Codex : écriture du code.
+Claude Code et Codex ont contribué à la rédaction du code et des documents. Git a servi à l'intégration du dépôt. Ces outils ne font pas partie de l'exécution du simulateur.
+
+## Reproduction
+
+Après installation depuis le verrou, utiliser `uv run --offline --locked python -m eval.llm_value.run` pour la baseline, et `uv run --offline --locked python -m eval.ablation --seeds 1 2 3` pour l'ablation synthétique. Le mode FakeLLM n'utilise pas de réseau. L'inférence réelle requiert un modèle Ollama déjà installé et un endpoint local autorisé. Elle est distincte des mesures FakeLLM, qui ne mesurent ni la qualité du modèle local ni ses coûts d'inférence.
