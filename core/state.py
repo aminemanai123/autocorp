@@ -44,6 +44,9 @@ CREATE TABLE capacity_reservations(request_id VARCHAR, project_id VARCHAR, packa
                                    delivery_day INTEGER, effort_pd DOUBLE, day INTEGER);
 CREATE TABLE aml_cases(case_id VARCHAR, client_id VARCHAR, counterparty_name VARCHAR, rule_id VARCHAR,
                        status VARCHAR, opened_day INTEGER, escalation_id VARCHAR);
+CREATE TABLE project_progress(project_id VARCHAR, day INTEGER, progress DOUBLE, reported_projected INTEGER);
+CREATE TABLE project_status(project_id VARCHAR, day INTEGER, spi DOUBLE, level VARCHAR, projected_day INTEGER,
+                            promised_day INTEGER);
 CREATE TABLE commitments(id VARCHAR, client_id VARCHAR, capacity_ref VARCHAR, est_cost DOUBLE, date_p80 INTEGER,
                          day INTEGER, expires_day INTEGER, status VARCHAR);
 """
@@ -110,6 +113,12 @@ class State:
                       number=p.get("number"), amount=p.get("amount"), iban=p.get("iban"),
                       po_ref=p.get("po_ref"), day=ev.sim_day)
         elif ev.kind == "project_update":
+            prog = ev.payload.get("progress")
+            if prog is not None and prog.trust == "TRUSTED" and type(prog.value) in (int, float):
+                proj = ev.payload.get("projected_day")
+                self._ins("project_progress", project_id=p["project_id"], day=ev.sim_day, progress=float(prog.value),
+                          reported_projected=(int(proj.value) if proj is not None and proj.trust == "TRUSTED"
+                                              and type(proj.value) is int else None))
             if p.get("progress", 0) >= 100:
                 self.db.execute("UPDATE projects SET status='done_pending_delivery' WHERE project_id=? "
                                 "AND status='running'", [p["project_id"]])
@@ -173,6 +182,11 @@ class State:
     def close_aml_cases(self, escalation_id: str, approved: bool) -> None:
         self.db.execute("UPDATE aml_cases SET status=? WHERE escalation_id=? AND status='open'",
                         ["closed_approved" if approved else "closed_denied", escalation_id])
+
+    def save_project_status(self, res: dict) -> None:
+        self.db.execute("DELETE FROM project_status WHERE project_id=?", [res["project_id"]])
+        self._ins("project_status", project_id=res["project_id"], day=res["day"], spi=res["spi"], level=res["level"],
+                  projected_day=res["projected_day"], promised_day=res["promised_day"])
 
     def add_reservation(self, request_id: str, project_id: str, package: str, start_day: int,
                         delivery_day: int, effort_pd: float) -> None:

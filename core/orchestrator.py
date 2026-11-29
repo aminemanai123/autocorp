@@ -8,7 +8,7 @@ from typing import Any
 
 from contracts import ActionProposal, CheckResult, Decision
 from contracts.registry import AGENTS
-from core import gate
+from core import gate, planning
 from core.gate import commitments
 from core.gate.cases import CaseBook
 from core.gate.pipeline import decide
@@ -51,7 +51,7 @@ class Orchestrator:
             self.state.sim_day = day
             if hasattr(self.llm, "begin_day"):
                 self.llm.begin_day(day)
-            events = self.sim.events(day)
+            events = list(self.sim.events(day))
             known = set(self.state.policy("events.known_kinds", []) or [])
             for ev in events:
                 try:
@@ -63,6 +63,12 @@ class Orchestrator:
                 if known and ev.kind not in known:  # still delivered to the agents, but visible in the ledger
                     self.ledger.append("unknown_event", day, {"id": ev.id, "kind": ev.kind})
                     self.stats["unknown_events"] += 1
+            try:  # SPI per project and late-delivery alerts, delivered to the agents like any event
+                for ev in planning.review(self.state, day):
+                    self.ledger.append("project_alert", day, {k: v.value for k, v in ev.payload.items()})
+                    events.append(ev)
+            except Exception as exc:
+                self.ledger.append("planning_error", day, {"error": repr(exc)})
             for name, agent in self.agents.items():
                 try:
                     proposals = agent.handle(events, self.state, self.llm)
