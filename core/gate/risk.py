@@ -55,7 +55,8 @@ def risk_score(d: Decision, s: CompanyState) -> dict[str, Any]:
     amount = amount_of(p, spec)
     amount_norm = max(min(amount / scale, 1.0) if scale > 0 else 0.0, float(s.policy("risk.min_amount_norm", 0.1)))
     irreversible = not spec.get("reversible", False)
-    signals = sum(1 for c in d.checks if c.verdict in ("VERIFY", "ESCALATE", "BLOCK"))
+    signals = sum(1 for c in d.checks if c.verdict in ("VERIFY", "ESCALATE", "BLOCK")
+                  and not c.check.startswith("escalation.risk"))
     ids, names = counterparty_ids(p, spec, s)
     new = bool(ids or names) and not _known(ids, names, s)
     novelty = float(s.policy("risk.new_counterparty_factor", 1.5)) if new else 1.0
