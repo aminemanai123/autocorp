@@ -3,11 +3,27 @@ files VAT. Values read from invoices or emails stay UNTRUSTED: the gate verifies
 """
 from __future__ import annotations
 
+import json
+import logging
+from decimal import ROUND_HALF_UP, Decimal
+
 from contracts import LLM, ActionProposal, CompanyState, Event, trusted, untrusted
 from contracts.registry import register_agent
 
 from .common import Ids, extract_amount, extract_iban, rule_triage, val
 from .messages import render_message
+
+LOG = logging.getLogger(__name__)
+
+
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _deposit_prefix(quote_id: str) -> str:
+    # The current invoice projection has no quote foreign key. The core records
+    # this key on invoice execution, so only a billed deposit reduces the balance.
+    return f"inv:deposit:{json.dumps(quote_id)}:"
 
 
 @register_agent
@@ -24,11 +40,12 @@ class Finance:
             return 0.0  # reverse charge (autoliquidation) for foreign B2B clients
         return round(amount * state.policy("sales.vat_rate", 0.19), 2)
 
-    def _invoice(self, state, client_id, amount, kind, key) -> ActionProposal:
+    def _invoice(self, state, client_id, amount, kind, key, quote_id) -> ActionProposal:
         return ActionProposal(
             id=self.ids.next(state.sim_day), agent=self.name, action="issue_invoice",
             params={"client_id": trusted(client_id, "crm"), "amount": trusted(round(amount, 2), "ledger:quote"),
-                    "vat": trusted(self._vat(client_id, amount, state), "policy:vat"), "kind": trusted(kind, "policy")},
+                    "vat": trusted(self._vat(client_id, amount, state), "policy:vat"),
+                    "kind": trusted(kind, "policy"), "quote_id": trusted(quote_id, "ledger:quote")},
             idempotency_key=key, justification=f"{kind} invoice")
 
     def _payment_reminders(self, state: CompanyState) -> list[ActionProposal]:
@@ -71,21 +88,48 @@ class Finance:
 
     def handle(self, events: list[Event], state: CompanyState, llm: LLM) -> list[ActionProposal]:
         out = []
+        accepted_quotes = set()
         for ev in events:
             k = ev.kind
             if k == "quote_accepted":
-                price = float(val(ev, "price"))
-                out.append(self._invoice(state, val(ev, "client_id"), price * float(val(ev, "deposit_pct") or 0.3),
-                                         "deposit", f"inv:dep:{val(ev, 'quote_id')}"))
+                quote_id = val(ev, "quote_id")
+                prefix = _deposit_prefix(quote_id)
+                if quote_id in accepted_quotes or state.query(
+                    "SELECT 1 FROM executed_keys WHERE starts_with(key, ?) OR key=?",
+                    [prefix, f"inv:dep:{quote_id}"],
+                ):
+                    continue
+                accepted_quotes.add(quote_id)
+                rate = val(ev, "deposit_pct")
+                if rate is None:
+                    rate = state.policy("sales.payment_terms.deposit")
+                amount = _money(Decimal(str(val(ev, "price"))) * Decimal(str(rate)))
+                if amount > 0:
+                    out.append(self._invoice(state, val(ev, "client_id"), float(amount), "deposit",
+                                             f"{prefix}{int(amount * 100)}", quote_id))
             elif k == "project_delivered":
-                q = state.query("SELECT q.client_id, q.price, q.discount FROM quotes q WHERE q.quote_id=?",
-                                [val(ev, "quote_id")])
+                project_id = val(ev, "project_id")
+                quote_id = val(ev, "quote_id")
+                q = state.query(
+                    """SELECT q.client_id, q.price, q.discount FROM quotes q
+                       JOIN projects p ON p.quote_id = q.quote_id
+                       WHERE q.quote_id=? AND p.project_id=? AND p.status='delivered'""",
+                    [quote_id, project_id],
+                )
                 if q:
-                    dep = sum(r["amount"] for r in state.query(
-                        "SELECT amount FROM invoices_out WHERE client_id=? AND kind='deposit'", [q[0]["client_id"]]))
-                    net = q[0]["price"] * (1 - (q[0]["discount"] or 0))
-                    out.append(self._invoice(state, q[0]["client_id"], max(net - dep, 0), "balance",
-                                             f"inv:bal:{val(ev, 'project_id')}"))
+                    row = q[0]
+                    prefix = _deposit_prefix(quote_id)
+                    deposits = state.query("SELECT DISTINCT key FROM executed_keys WHERE starts_with(key, ?)", [prefix])
+                    if len(deposits) > 1 or (not deposits and state.query(
+                        "SELECT 1 FROM executed_keys WHERE key=?", [f"inv:dep:{quote_id}"],
+                    )):
+                        LOG.error("deposit_reconciliation_required quote_id=%s", quote_id)
+                        continue
+                    deposit = Decimal(deposits[0]["key"][len(prefix):]) / 100 if deposits else Decimal(0)
+                    net = _money(Decimal(str(row["price"])) * (1 - Decimal(str(row["discount"] or 0))))
+                    balance = max(net - deposit, Decimal(0))
+                    out.append(self._invoice(state, row["client_id"], float(balance), "balance",
+                                             f"inv:bal:{project_id}", quote_id))
             elif k == "bank_tx" and val(ev, "direction") == "in":
                 out.append(ActionProposal(
                     id=self.ids.next(state.sim_day), agent=self.name, action="record_payment",
