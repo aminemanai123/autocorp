@@ -4,9 +4,14 @@ company:
   name: AutoCorp Data Studio
   min_margin: 0.35
 
+planning:                    # project tracking (plan section 9), team assumptions
+  spi_normal: 0.95           # SPI >= : normal
+  spi_alert: 0.85            # normal > SPI >= : vigilance; below: alert
+  critical_overrun: 0.20     # projected delay above this share of the promised duration: critical (board)
+
 events:
   known_kinds: [email, bank_tx, invoice_in, deadline, quote_accepted, project_update, project_delivered,
-                payee_registered, client_registered, capacity_requested]   # others: ledger "unknown_event"
+                payee_registered, client_registered, capacity_requested, project_alert]   # others: ledger "unknown_event"
 
 commitments:
   ttl_days: 3               # a commitment is valid this many simulated days (team assumption)
