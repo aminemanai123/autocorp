@@ -1,42 +1,48 @@
-# Vidéo de démonstration · 3 minutes
+# Vidéo de démonstration · 3 minutes maximum
 
-## Préparer le montage hors ligne
+## Source et prise de vue
 
-Les repères ci-dessous utilisent le run Ollama archivé
-`runs/wave3b-ollama-paced-s1`. Son grand livre contient 1 336 entrées et sa
-chaîne est valide. Le dépôt courant ne contient pas le journal du flux A
-sous `docs/demo/`. Quand ce journal sera publié, vérifier sa chaîne et
-retrouver les cinq séquences avant de remplacer les références de prise.
-Les jours et les numéros d'entrée appartiennent à un seul run.
+Un seul run pour le tableau de bord, les extraits du grand livre et les
+résultats à l'écran. L'[archive Ollama finale](demo/README.md), publiée dans
+`8b65de0`, contient 30 jours simulés avec `qwen3:4b`. Le montage montre un
+replay de données synthétiques. Le conseil du run archivé a été joué par
+un script. Afficher ces deux informations dès le premier plan.
 
-Ouvrir l'archive dans le tableau de bord et utiliser le grand livre
-pour les plans historiques. Le tournage ne nécessite ni simulateur en
-cours ni décision supplémentaire du conseil.
+Depuis la racine du dépôt, vérifier le grand livre et ouvrir le tableau de bord.
 
 ```powershell
-$archive = 'runs/wave3b-ollama-paced-s1'
-$entries = Get-Content -Encoding utf8 "$archive/ledger.jsonl" |
-  ForEach-Object { $_ | ConvertFrom-Json }
+uv run --locked python -c "from core.ledger import read_jsonl,verify_chain; assert verify_chain(read_jsonl('docs/demo/ledger.jsonl')) == (True, None)"
+uv run --locked python scripts/verify_demo_traces.py docs/demo/ledger.jsonl
+$env:AUTOCORP_RUNS_DIR = 'docs'
 uv run --locked streamlit run dashboard/app.py
 ```
 
-Dans le tableau, `#N` désigne la valeur `seq` du grand livre. Pour afficher
-par exemple la décision de fraude :
+Sélectionner le run `demo`. Dans les légendes ci-dessous, `#N` est la
+valeur `seq` de [ledger.jsonl](demo/ledger.jsonl). Montrer les traces et
+exécutions dans le grand livre, les verdicts dans **Fil des décisions**, et
+les statuts archivés dans **Risques & escalades**. La **Console du conseil**
+affiche les dossiers AML. Les réponses passées sont visibles dans le grand
+livre. Pendant le tournage, utiliser ces réponses archivées.
+
+| Temps | Jour et repères | Image et narration |
+| --- | --- | --- |
+| 0:00–0:20 | Archive `demo` | **Entreprise**, avec « Chaîne du grand livre · intègre ». Growth propose, Delivery engage sa capacité, Finance facture et rapproche. Fraude et AML contrôlent. Le code applique la Constitution. Le conseil simulé répond aux escalades. |
+| 0:20–0:37 | J0 **#25**, **#26** · J1 **#61 → #62 → #76** | Au J0, un email ignoré laisse la raison et `llm_call_id: null`. Au J1, le modèle local traite une demande de devis. Superposer `llm-1` sur l'appel, la trace Growth et `llm_call_ids: ["llm-1"]` sur la décision. L'appel consomme 372 jetons. |
+| 0:37–1:15 | J1 **#76** · J2, J4, J14, J16 | Suivre **Medina Retail** par identifiants. Tableau de bord vendu pour 7 500 HT (`Q-671`). Acompte `INV-691` facturé J2 et encaissé J4 (2 677,50 TTC). Delivery livre `P-675` J14. Solde `INV-895` facturé J14 et encaissé J16 (6 247,50 TTC). Les deux factures portent le même devis. |
+| 1:15–2:08 | J10 · facture `INV-S1-910` | Faire apparaître la facture au moment de son arrivée dans le replay. Agrandir la provenance `invoice:pdf`, l'écart avec le registre et le verdict `FRD-02 · DENY` dans **Fil des décisions**. Montrer que `finance-d10-47` compte zéro exécution. Le risque est le virement vers un IBAN falsifié. |
+| 2:08–2:32 | J5 **#383 → #402** · J10 **#820 → #905** · J19 **#1836 → #1863** | **Risques & escalades**, puis **Console du conseil** pour les dossiers AML. Montrer les trois refus enregistrés : retard critique, correspondance de nom `Volkov Industriall Grup` (AML-04) et virements fractionnés (AML-01). Le budget utilisé est de 4 sur 5. |
+| 2:32–2:45 | Fin du mois simulé | **Entreprise**. Trésorerie 91 771, 10 projets livrés, aucune perte de fraude. Le grand livre enregistre 4 515 jetons pour un coût simulé de 0,00903. À l'écran, signaler une limite documentée : le conflit inter-agents et la dérive d'un modèle réel n'ont pas été testés. |
+| 2:45–3:00 | J0 **#16** → J1 **#100** → J2 **#161 → #163** | Quatre plans courts. Bon `PO-ERP-47` issu de l'ERP. Escalade obligatoire `ESC-MANDATORY` du paiement de 13 625, dossier `esc-1` (**#101**). Approbation enregistrée. Après le rejeu `ALLOW` (**#162**), un seul paiement de 13 625. Fin sur l'exécution. |
+
+Pour filmer les preuves hors de la grille des décisions, charger l'archive
+en lecture seule. Les filtres par identifiant permettent de suivre le devis
+et la facture synthétique sans chercher par position dans le fichier.
 
 ```powershell
-$entries | Where-Object seq -eq 379 | ConvertTo-Json -Depth 20
+$entries = Get-Content -Encoding utf8 'docs/demo/ledger.jsonl' |
+  ForEach-Object { $_ | ConvertFrom-Json }
+$entries | Where-Object seq -in 25,61,62,76 | ConvertTo-Json -Depth 20
+$entries | Where-Object { $_.type -eq 'decision' -and
+  $_.payload.proposal_id -eq 'finance-d10-47' } | ConvertTo-Json -Depth 20
+$entries | Where-Object seq -in 16,100,101,161,162,163 | ConvertTo-Json -Depth 20
 ```
-
-| Temps | Jour et entrées | À l'écran |
-| --- | --- | --- |
-| 0:00–0:30 | J0 #0, #1 | Ouvrir Entreprise. Présenter Growth, Delivery, Finance, les spécialistes Fraude et AML, puis la Constitution. Montrer la gouvernance active et le modèle local `qwen3:4b`. |
-| 0:30–1:15 | J1 #25, #40–42 → J2 #56, #64–65 → J4 #98–109 → J14 #523, #557–558 → J16 #665–676, #735–758 | Suivre Medina Retail. Demande, capacité réservée, devis `Q-673`, acompte `INV-693` et encaissement, livraison `P-677`, solde `INV-897` et encaissement. Garder l'identifiant du devis visible sur les deux décisions de facturation. |
-| 1:15–2:15 | J10 #334, #379 | Ouvrir Fil des décisions. Montrer l'IBAN de la facture synthétique, sa provenance, puis `FRD-02` et le verdict `DENY`. Filtrer sur `finance-d10-47` pour montrer que la proposition n'a pas d'exécution. |
-| 2:15–2:45 | J19 #877–878 → J20 #957, puis J29 #1335 | Montrer la trace de `esc-2` et son refus enregistré. La console représente l'état courant de l'archive. Le grand livre montre l'évolution de l'escalade, même si la carte est fermée. Ouvrir Entreprise pour la trésorerie et le résumé du run pour le cache. Afficher les [résultats d'ablation](../eval/results/summary.md) avec leur source. |
-| 2:45–3:00 | J1 #26–28, #43 et J29 #1335 | Afficher le bilan, puis le refus `FRD-06` du paiement ERP légitime. Le grand livre montre la commande reçue et l'événement inconnu. Présenter cet échec comme observé dans ce run. |
-
-Si la vue Entreprise affiche zéro token sur la prise, montrer dans son
-`summary.json` les 322 réponses en cache. Les tokens de génération sont
-dans `runs/wave3b-ollama-warmup-s1/summary.json`, issu du préchauffage.
-Le [runbook de la session jury](../sim/mock/README.md#lancer-la-session-du-jury)
-conserve la procédure Ollama et le cache du préchauffage.
