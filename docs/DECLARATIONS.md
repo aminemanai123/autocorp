@@ -4,14 +4,15 @@
 
 | Attribut | Déclaration |
 |---|---|
-| Tag utilisé par A | `qwen3:4b`, selon le rapport et le scénario de démo |
+| Modèle utilisé par A | `qwen3:4b`, confirmé par le flux A |
 | Taille | Classe nominale 4 milliards. Nombre exact de paramètres **PENDING — Flux A** |
+| Identifiant communiqué par A | `359d7dd4bcda`, identifiant abrégé fourni. Le hash SHA-256 complet reste **PENDING — Flux A**. |
 | Version exacte et empreinte du manifeste | **PENDING — Flux A** |
 | Quantification exacte | **PENDING — Flux A** |
-| Backend | Ollama en local pour les répétitions documentées par A. Version du serveur **PENDING — Flux A** |
+| Backend | Ollama local, version `0.40.19` communiquée par A |
 | FakeLLM | Aucun modèle ni inférence. Le client renvoie None et Growth exécute ses règles locales. |
 
-Flux A, merci de transmettre la sortie de `ollama show qwen3:4b`, le digest exact du modèle installé via `ollama list` ou l'API locale, et la version du serveur Ollama. Les mesures Ollama de [REPORT.md](REPORT.md) concernent les répétitions de A. Elles n'établissent pas la performance sur le corpus Growth figé.
+Les métadonnées du modèle seront complétées à réception de la sortie intégrale de `ollama show qwen3:4b` et du digest complet si nécessaire. Les mesures Ollama de [REPORT.md](REPORT.md) concernent les répétitions de A. Elles n'établissent pas la performance sur le corpus Growth figé.
 
 ## Données
 
