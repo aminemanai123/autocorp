@@ -148,9 +148,12 @@ def suspicion_draft(p: ActionProposal, spec: dict, s: CompanyState) -> CheckResu
 
     # Every value is cited as observed, including untrusted content; a match is not a confirmed identity.
     fields = ("client_id", "client_name", "from_name", "from_account", "payee_id")
-    subjects = {key: p.params[key].model_dump() for key in fields if key in p.params}
+    def cite(t):  # a value, how much we trust it and where it comes from
+        return f"{t.value} ({t.trust.lower()}, {t.source})"
+
+    subjects = {key: cite(p.params[key]) for key in fields if key in p.params}
     amount_field = spec.get("amount_field")
-    amounts = p.params[amount_field].model_dump() if amount_field in p.params else None
+    amounts = cite(p.params[amount_field]) if amount_field in p.params else None
     typologies = {"AML-01": "suspected structuring", "AML-02": "suspected refund loop",
                   "AML-04": "name match to verify"}
     evidence = {
@@ -159,10 +162,10 @@ def suspicion_draft(p: ActionProposal, spec: dict, s: CompanyState) -> CheckResu
         "ledger_payments_in": transfers,
     }
     draft = _DRAFT.format(
-        subjects=json.dumps(subjects, ensure_ascii=False) if subjects else "undocumented",
+        subjects="; ".join(f"{k}: {v}" for k, v in subjects.items()) if subjects else "undocumented",
         action=p.action,
         day=s.sim_day,
-        amounts=json.dumps(amounts, ensure_ascii=False) if amounts is not None else "undocumented",
+        amounts=amounts if amounts is not None else "undocumented",
         typologies=", ".join(typologies[signal.rule_id] for signal in signals),
         evidence=json.dumps(evidence, ensure_ascii=False),
     )

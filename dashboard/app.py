@@ -44,7 +44,8 @@ section[data-testid="stSidebar"] .stButton > button {width: 100%; justify-conten
        background: transparent; padding: 10px 14px; font-weight: 500;}
 section[data-testid="stSidebar"] .stButton > button:hover {background: rgba(255,255,255,.08);}
 section[data-testid="stSidebar"] .stButton > button[kind="primary"] {background: #2563eb; color: #fff;}
-section[data-testid="stSidebar"] [data-baseweb="select"] * {color: #0e1f36 !important; -webkit-text-fill-color: #0e1f36 !important; opacity: 1 !important;}
+section[data-testid="stSidebar"] [data-baseweb="select"] > div {background: #16314f !important; border-color: rgba(255,255,255,.25) !important;}
+section[data-testid="stSidebar"] [data-baseweb="select"] * {color: #fff !important; -webkit-text-fill-color: #fff !important;}
 .logo {display: flex; align-items: center; gap: 10px; margin: 6px 0 18px 0;}
 .logo .mark {background: #fff; color: #0e1f36; font-weight: 800; border-radius: 8px; width: 38px; height: 38px; display: flex;
        align-items: center; justify-content: center; font-size: 1.4rem;}
