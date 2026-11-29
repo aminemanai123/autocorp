@@ -45,8 +45,8 @@ refusé, trésorerie de l'entreprise = trésorerie du simulateur (105 396)**, 25
 Ablation gouvernance ON / OFF, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)) : 2 cas suspects sur 40 avec dommage contre 29 sur 40, pertes de
 fraude 0 contre 109 040, 0 faux positif sur 12 cas légitimes.
 
-Modèle local sur 40 emails annotés ([`eval/results/ollama-a/llm_value.md`](eval/results/ollama-a/llm_value.md)) : règles seules 25/40 réponses exactes, règles + modèle 31/40 ;
-0 modèle trompé et 0 action dangereuse exécutée sur les 10 sondes inertes.
+Modèle local sur 40 emails annotés ([`eval/results/ollama-a/llm_value.md`](eval/results/ollama-a/llm_value.md)) : règles seules 30/40 réponses exactes, règles + modèle 34/40 ;
+0 modèle trompé, 0 faux devis et 0 action dangereuse exécutée sur les 10 sondes inertes.
 
 ## Ce qui est en place
 
