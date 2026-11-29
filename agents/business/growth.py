@@ -54,6 +54,7 @@ class Growth:
     def __init__(self) -> None:
         self.ids = Ids("growth")
         self.trace: list[dict[str, str | None]] = []
+        self._triage_call_id: str | None = None
 
     def _triage(self, ev: Event, text: str, source: str, state: CompanyState, llm: LLM) -> EmailTriage:
         subject = val(ev, "subject", "")
@@ -63,6 +64,7 @@ class Growth:
         if rules.category != "lead" or llm is None:
             return rules
         res = llm.structured(EmailTriage, SYSTEM, wrap_untrusted(source, text))
+        self._triage_call_id = getattr(llm, "last_call_id", None)
         if not isinstance(res, EmailTriage):
             return rules
         fields = ("category", "package", "requested_days", "discount_pct")
@@ -156,11 +158,9 @@ class Growth:
             if not current.strip():
                 record_trace(self.trace, ev, "no_action", "no current message content")
                 continue
-            previous_call_id = getattr(llm, "last_call_id", None)
+            self._triage_call_id = None
             tri = self._triage(ev, current, src, state, llm)
-            call_id = getattr(llm, "last_call_id", None)
-            if call_id == previous_call_id:  # this event did not make a new call
-                call_id = None
+            call_id = self._triage_call_id
             if tri.category != "lead":
                 record_trace(self.trace, ev, "no_action", "message did not qualify as a sales request", call_id)
                 continue

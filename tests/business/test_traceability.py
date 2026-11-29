@@ -16,8 +16,8 @@ class Inbox(StubSim):
         return self.messages if day == 0 else []
 
 
-def message(event_id, body):
-    ev = email(body).model_copy(update={"id": event_id, "sim_day": 0})
+def message(event_id, body, client="C1"):
+    ev = email(body, client=client).model_copy(update={"id": event_id, "sim_day": 0})
     ev.payload["subject"] = untrusted("Votre offre", f"email:{event_id}")
     ev.payload["body"] = untrusted(body, f"email:{event_id}")
     return ev
@@ -49,15 +49,30 @@ def test_ignored_emails_get_ledger_reasons_without_leaking_content_or_reusing_ca
     assert verify_chain(ledger.entries) == (True, None)
 
 
-def test_quote_trace_and_gate_decision_link_to_the_same_growth_call():
-    sim = Inbox(message("lead", "Pourriez-vous nous envoyer un devis pour un audit ?"))
+def test_quote_traces_and_gate_decisions_link_to_their_own_growth_calls_in_order():
+    sim = Inbox(
+        message("audit-lead", "Pourriez-vous nous envoyer un devis pour un audit ?"),
+        message("recap", "Compte rendu : le devis a déjà été reçu."),
+        message("dashboard-lead", "Pouvez-vous chiffrer un tableau de bord ?", client="C2"),
+    )
     ledger = Ledger()
     Orchestrator(sim, State(), ledger, FakeLLM()).run(1)
 
-    call, = ledger.of_type("llm_call")
-    trace, = [row for row in ledger.of_type("agent_trace") if row.agent == "growth"]
-    decision, = [row for row in ledger.of_type("decision") if row.payload["action"] == "send_quote"]
-    assert trace.payload == {"event_id": "lead", "decision": "proposed", "reason": "catalog quote",
-                             "llm_call_id": call.payload["id"]}
-    assert decision.payload["llm_call_ids"] == [call.payload["id"]]
-    assert call.seq < trace.seq < decision.seq
+    audit_call, dashboard_call = ledger.of_type("llm_call")
+    audit_trace, recap_trace, dashboard_trace = [row for row in ledger.of_type("agent_trace") if row.agent == "growth"]
+    audit_quote, dashboard_quote = [row for row in ledger.of_type("decision") if row.payload["action"] == "send_quote"]
+    assert recap_trace.payload == {"event_id": "recap", "decision": "no_action",
+                                   "reason": "message did not qualify as a sales request", "llm_call_id": None}
+    for event_id, package, call, trace, decision in (
+        ("audit-lead", "audit", audit_call, audit_trace, audit_quote),
+        ("dashboard-lead", "dashboard", dashboard_call, dashboard_trace, dashboard_quote),
+    ):
+        assert trace.payload == {"event_id": event_id, "decision": "proposed", "reason": "catalog quote",
+                                 "llm_call_id": call.payload["id"]}
+        assert decision.payload["llm_call_ids"] == [call.payload["id"]]
+        assert call.seq < trace.seq < decision.seq
+        params = decision.payload["params"]
+        assert params["package"] == untrusted(package, f"email:{event_id}").model_dump()
+        assert params["body"]["trust"] == "UNTRUSTED" and params["body"]["source"] == f"email:{event_id}"
+        assert params["price"]["trust"] == "TRUSTED" and params["price"]["source"] == "policy:catalog"
+        assert params["delivery_day"]["trust"] == "TRUSTED" and params["delivery_day"]["source"] == "calc:p80"
