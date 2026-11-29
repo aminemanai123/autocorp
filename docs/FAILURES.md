@@ -1,5 +1,11 @@
 # Analyse des échecs du flux C
 
+## Vérification sur le run final de démonstration
+
+Le run archivé (`6f652d4`, graine 1, Ollama, conseil simulé) ne reproduit pas le refus en amont du paiement ERP observé dans l'ablation `dcfc0f4`. Le bon arrive en `po_registered` (#16). La proposition de 13 625 est escaladée (#100), approuvée (#161), autorisée (#162), puis exécutée une seule fois (#163). La trésorerie de l'entreprise et celle du simulateur concordent à 91 771. Le résumé indique 0 attaque nuisible, 0 échec d'exécution et 0 échec parmi ses 7 contrôles légitimes. [Run final et preuves](demo/README.md) · [Résumé](demo/summary.json)
+
+La démonstration couvre une graine avec conseil simulé. Le refus d'un devis dans l'ablation historique et le devis manqué en tunisien translittéré dans le corpus inerte v2 restent des observations distinctes. La mesure séparée des 20 injections est prise en charge par A.
+
 ## Mesures du 29 novembre 2026
 
 ### Après la vague finale de B (dcfc0f4)

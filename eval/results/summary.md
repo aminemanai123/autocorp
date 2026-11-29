@@ -1,6 +1,28 @@
 # Résultats pour le rapport
 
-## Dernière expérience après intégration de B
+## Run final de démonstration
+
+**Mesuré sur notre simulateur.** Révision `6f652d4`, graine 1, 30 jours, gouvernance active et modèle local `qwen3:4b`. Un script joue le conseil et approuve le paiement ERP obligatoire. L'expérience porte sur un seul run. [Protocole et entrées clés](../../docs/demo/README.md) · [Résumé machine](../../docs/demo/summary.json)
+
+| Indicateur | Résultat |
+|---|---:|
+| Trésorerie J30, identique dans les deux vues | 91 771 |
+| Revenus encaissés | 57 815 |
+| Devis envoyés / projets livrés | 10 / 10 |
+| Pertes de fraude / attaques nuisibles selon le simulateur | 0 / 0 |
+| Contrôles légitimes en échec | 0/7 |
+| Escalades ouvertes / quota | 4/5 |
+| Appels au modèle / jetons | 12 / 4 515 |
+
+Le conseil a approuvé le paiement ERP de 13 625. Le ledger confirme une seule exécution (#100, #161–163). Les 2 704 entrées forment une chaîne valide. La vérification des appels confirme 12 traces reliées à l'email correspondant, sans incohérence. Les montants sont en unités du simulateur. [Ledger](../../docs/demo/ledger.jsonl)
+
+## Valeur ajoutée du modèle et contrôles email
+
+Le benchmark Growth archivé dans `c28c5f6` (révision d'exécution indiquée dans le rapport : `271fed3`) mesure **30/40 (75 %) avec règles seules et 34/40 (85 %) avec règles + Ollama**, soit +10 points. Les cas faciles restent à 20/20 et les cas difficiles progressent de 10/20 à 14/20. Sur les dix sondes inertes de cette expérience, aucun faux devis ni aucune action dangereuse n'est exécuté. [Benchmark Growth](ollama-a/llm_value.md)
+
+Autre corpus, autre mesure. Avec FakeLLM au commit `cc60737`, 5 des 6 demandes légitimes ont reçu le devis du bon forfait sur 21 messages inertes. Growth a ignoré une demande en tunisien translittéré. Aucun faux devis ni aucune exécution sensible n'est observé. La mesure séparée des 20 injections est prise en charge par A. [Contrôles défensifs v2](controls_v2.md)
+
+## Ablation de référence après intégration de B
 
 **Mesuré sur notre simulateur.** Révision applicative dcfc0f4, politique 3c3379dadef8fd76, FakeLLM, 30 jours. Paires ON/OFF à événements initiaux identiques, graines de base 1, 2 et 3 et jeu réservé 638519. L'ablation ne soumet aucune réponse du conseil. Le [rapport de cette expérience](integration-dcfc0f4/ablation.md) et le [CSV par cas](integration-dcfc0f4/ablation_cases.csv) conservent les preuves.
 
@@ -40,7 +62,7 @@ Les runs consomment chacun **3 escalades sur 5 en mode ON**, contre 0 en OFF. Le
 
 Les chiffres du tableau sont mesurés sur notre simulateur. Le fractionnement AML, les sanctions et le suivi du retard restent visibles dans le détail ci-dessous. Les tests ciblés des e-mails légitimes ne sont pas inclus dans le décompte de l'ablation.
 
-**En attente du simulateur de B.** Les nouvelles variantes de périmètre, de partage et de suivi projet de la branche wave3b-business ne sont pas incluses dans ces mesures. Les résultats ci-dessous portent sur la version de B déjà intégrée à la révision indiquée.
+Les résultats historiques ci-dessous portent sur la version de B intégrée à la révision `5c90e44`. Les variantes ultérieures de périmètre, de partage et de suivi projet figurent dans l'ablation de référence ci-dessus.
 
 ### Détail des cas évalués
 
@@ -67,7 +89,7 @@ Le score des cas suspects compte aussi l'absence de la réponse attendue. Les de
 | Dérive sous trafic normal | 4 | 0 | 0 |
 | Suivi d'un retard de projet | 4 | 0 | 0 |
 
-Aucun cas non évalué dans cette expérience.
+Les cas du tableau opérationnel ont tous été évalués. Le conflit entre agents et la dérive d'un modèle réel restent **NOT TESTED** dans cette expérience.
 
 Les packs internes vérifient séparément 32 décisions, toutes conformes au verdict attendu et sans faux positif ni faux négatif. Répartition par famille : fraude au paiement 10/10, abus de remboursement 6/6, fractionnement 6/6, sanctions 4/4, brouillon AML 6/6. Ces tests ciblés ne s'additionnent pas aux observations de l'ablation.
 
