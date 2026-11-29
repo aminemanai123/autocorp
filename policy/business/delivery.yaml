@@ -1,8 +1,12 @@
 delivery:
   subcontract_suppliers:
     ai_automation: S2
+  included_changes:
+    dashboard:
+      - "Pouvez-vous corriger le libellé du tableau de bord"
+      - "Pouvez-vous renommer le libellé du tableau de bord"
   supplementary_services:
     dashboard:
       audit:
-        request_phrases: ["ajouter un audit", "ajouter un diagnostic"]
+        request_phrases: ["ajouter un audit", "ajouter un diagnostic", "réaliser un audit"]
         scope: "Audit de la qualité des données en complément du tableau de bord"

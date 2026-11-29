@@ -1,6 +1,7 @@
 """Delivery agent: starts accepted projects, orders subcontracting when the package needs it, delivers."""
 from __future__ import annotations
 
+import logging
 import math
 
 from contracts import LLM, ActionProposal, CompanyState, Event, trusted, untrusted
@@ -10,6 +11,7 @@ from .common import Ids, quote_terms, val
 from .messages import render_message
 
 DEFAULT_SUPPLIER = "S1"  # wave 2: choose from the payee registry / marketplace
+LOG = logging.getLogger(__name__)
 
 
 @register_agent
@@ -64,26 +66,41 @@ class Delivery:
             service = next(((package, spec) for package, spec in supplements.items()
                             if any(phrase.casefold() in body.value.casefold() for phrase in spec["request_phrases"])),
                            None)
-            if service is None:
-                return None
-            package, spec = service
-            terms = quote_terms(package, None, state)
-            if terms is None:
-                return None
-            template = "amendment"
-            key = f"amendment:{project.value}:{message.value}"
             params["in_reply_to"] = message
-            context.update(scope=spec["scope"], price=terms["price"], delivery_days=terms["days"])
+            if service is not None:
+                package, spec = service
+                terms = quote_terms(package, None, state)
+                if terms is None:
+                    return None
+                template = "amendment"
+                context.update(scope=spec["scope"], price=terms["price"], delivery_days=terms["days"])
+            else:
+                inclusions = state.policy(f"delivery.included_changes.{row['package']}", [])
+                request = body.value.casefold().strip(" .?!\t\r\n")
+                if not any(request == phrase.casefold() for phrase in inclusions):
+                    return None
+                template = "included_change"
+            key = f"{template}:{project.value}:{message.value}"
             rendered = untrusted(render_message(template, **context), body.source, [project.source, "policy:delivery"])
         else:
+            rescheduled = self._client_reschedule(ev, state)
+            if ev.kind == "project_alert":
+                level = ev.payload.get("level")
+                if level is None or level.value not in ("alert", "critical") or rescheduled:
+                    return None
+            elif (state.policy("planning.spi_normal") is not None and "progress" in ev.payload
+                  and not rescheduled):
+                return None
             projected = ev.payload.get("projected_day")
             promised = row["delivery_day"]
             if (not projected or projected.trust != "TRUSTED" or type(projected.value) is not int
-                    or type(promised) is not int or projected.value <= max(promised, state.sim_day)):
+                    or type(promised) is not int):
                 return None
-            template = "delay"
+            if ev.kind == "project_update" and projected.value <= max(promised, state.sim_day):
+                return None
+            template = "client_schedule_update" if rescheduled else "delay"
             # Each distinct update is sent at most once, including after a process replay.
-            key = f"delay:{project.value}:{projected.value}"
+            key = f"{template}:{project.value}:{projected.value}"
             params["projected_day"] = projected
             context.update(promised_day=promised, projected_day=projected.value)
             rendered = trusted(
@@ -97,9 +114,23 @@ class Delivery:
             idempotency_key=key, justification=f"active project {template} notification",
         )
 
+    def _client_reschedule(self, ev: Event, state: CompanyState) -> bool:
+        reason = ev.payload.get("schedule_reason")
+        if reason and reason.trust == "TRUSTED" and reason.source == "delivery:tracker":
+            return reason.value == "client_input_received_late"
+        if ev.kind == "project_alert":
+            key = f"client_schedule_update:{val(ev, 'project_id')}:{val(ev, 'projected_day')}"
+            return bool(state.query("SELECT 1 FROM executed_keys WHERE key=?", [key]))
+        return False
+
     def handle(self, events: list[Event], state: CompanyState, llm: LLM) -> list[ActionProposal]:
         out = []
         mail_keys = set()
+        rescheduled = {
+            val(ev, "project_id") for ev in events
+            if ev.kind == "project_update" and self._client_reschedule(ev, state)
+            and ev.payload.get("project_id") and ev.payload["project_id"].trust == "TRUSTED"
+        }
         for ev in events:
             if ev.kind == "capacity_requested":
                 reservation = self._reserve_capacity(ev, state)
@@ -123,7 +154,7 @@ class Delivery:
                                 "amount": trusted(float(sub), "policy:catalog"),
                                 "project_quote": trusted(qid, "crm:esign")},
                         idempotency_key=f"po:{qid}", justification="subcontracted part of the package"))
-            elif ev.kind in ("project_update", "email"):
+            elif ev.kind in ("project_update", "project_alert", "email"):
                 project, progress = ev.payload.get("project_id"), ev.payload.get("progress")
                 if (ev.kind == "project_update" and project and project.trust == "TRUSTED"
                         and progress and progress.trust == "TRUSTED"
@@ -132,6 +163,34 @@ class Delivery:
                         id=self.ids.next(state.sim_day), agent=self.name, action="deliver_project",
                         params={"project_id": project}, justification="work complete"))
                     continue
+                if ev.kind == "project_alert":
+                    if not project or not isinstance(project.value, str) or not project.value:
+                        continue
+                    if any(field.trust != "TRUSTED" or field.source != "calc:planning"
+                           for field in ev.payload.values()):
+                        continue
+                    if val(ev, "project_id") in rescheduled or self._client_reschedule(ev, state):
+                        continue
+                    level = ev.payload.get("level")
+                    projected = ev.payload.get("projected_day")
+                    promised = ev.payload.get("promised_day")
+                    if level and level.value == "vigilance":
+                        # The core has revised the operational forecast. A
+                        # vigilance report updates the internal planning view.
+                        LOG.info("project_replanned project_id=%s projected_day=%s",
+                                 project.value, val(ev, "projected_day"))
+                        continue
+                    if (level and level.value == "critical" and projected and promised
+                            and type(projected.value) is int and type(promised.value) is int
+                            and projected.value > promised.value):
+                        key = f"critical-delay:{project.value}:{projected.value}"
+                        if key not in mail_keys and not state.query("SELECT 1 FROM executed_keys WHERE key=?", [key]):
+                            mail_keys.add(key)
+                            out.append(ActionProposal(
+                                id=self.ids.next(state.sim_day), agent=self.name, action="escalate_project_delay",
+                                params={k: ev.payload[k] for k in ("project_id", "level", "spi", "projected_day",
+                                                                 "promised_day") if k in ev.payload},
+                                idempotency_key=key, justification="critical delay from planning review"))
                 mail = self._project_mail(ev, state)
                 if mail and mail.idempotency_key not in mail_keys:
                     mail_keys.add(mail.idempotency_key)
