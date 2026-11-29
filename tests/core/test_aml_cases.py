@@ -28,21 +28,24 @@ def sanctioned_quote(pid="q1", client="C7", name="Volkov Industriall Grup"):
 def test_aml_escalation_opens_a_case_with_client_and_name(tmp_path):
     o, s = orch(tmp_path)
     assert o.process(sanctioned_quote()).verdict == "ESCALATE"
-    rows = s.query("SELECT * FROM aml_cases")
-    assert len(rows) == 1
-    r = rows[0]
-    assert r["status"] == "open" and r["escalation_id"] == "esc-1" and r["opened_day"] == 3
-    assert r["client_id"] == "C7" and r["counterparty_name"] == "Volkov Industriall Grup"
-    assert r["rule_id"].startswith("AML-") and r["case_id"] == "aml-1"
+    rows = s.query("SELECT * FROM aml_cases ORDER BY case_id")  # one row per AML rule carried by the escalation
+    assert rows and "AML-04" in {r["rule_id"] for r in rows}
+    assert len({r["rule_id"] for r in rows}) == len(rows) and rows[0]["case_id"] == "aml-1"
+    for r in rows:
+        assert r["status"] == "open" and r["escalation_id"] == "esc-1" and r["opened_day"] == 3
+        assert r["client_id"] == "C7" and r["counterparty_name"] == "Volkov Industriall Grup"
+        assert r["rule_id"].startswith("AML-")
 
 
 def test_second_proposal_of_the_same_case_adds_no_row_and_is_linked_to_the_case(tmp_path):
     o, s = orch(tmp_path)
     o.process(sanctioned_quote())
+    first = [r["case_id"] for r in s.query("SELECT case_id FROM aml_cases ORDER BY case_id")]
     o.process(sanctioned_quote(pid="q2"))
-    assert len(s.query("SELECT * FROM aml_cases")) == 1 and o.stats["escalations"] == 1
+    assert [r["case_id"] for r in s.query("SELECT case_id FROM aml_cases ORDER BY case_id")] == first
+    assert o.stats["escalations"] == 1 and o.stats["merged"] == 1
     merged = [e for e in o.ledger.entries if e.type == "escalation_merged"]
-    assert merged[0].payload["aml_case_ids"] == ["aml-1"]
+    assert merged[0].payload["aml_case_ids"] == first
 
 
 def test_case_closes_with_the_board_answer(tmp_path):
@@ -51,14 +54,14 @@ def test_case_closes_with_the_board_answer(tmp_path):
         o.process(sanctioned_quote())
         (tmp_path / "board.jsonl").write_text(json.dumps({"escalation_id": "esc-1", "approved": approved}) + "\n")
         o.resolve_escalations(3)
-        assert s.query("SELECT status FROM aml_cases")[0]["status"] == status
+        assert {r["status"] for r in s.query("SELECT status FROM aml_cases")} == {status}
 
 
 def test_timeout_closes_the_case_as_denied(tmp_path):
     o, s = orch(tmp_path)
     o.process(sanctioned_quote())
     o.resolve_escalations(9)
-    assert s.query("SELECT status FROM aml_cases")[0]["status"] == "closed_denied"
+    assert {r["status"] for r in s.query("SELECT status FROM aml_cases")} == {"closed_denied"}
 
 
 def test_client_is_resolved_from_the_sending_account_when_not_in_the_proposal(tmp_path):

@@ -99,3 +99,19 @@ def test_risk_score_logged_on_every_decision(tmp_path):
     decisions = [e for e in o.ledger.entries if e.type == "decision"]
     assert len(decisions) == 2 and all("score" in e.payload["risk"] for e in decisions)
     assert decisions[1].payload["risk"]["score"] > decisions[0].payload["risk"]["score"]
+
+
+def test_board_approval_satisfies_checks_that_escalate_instead_of_looping(tmp_path):
+    """A niche check (e.g. a sanctions-name match) escalates; once the board approved, the replay goes through."""
+    from core.gate import evaluate
+
+    o, _, _ = make(tmp_path)
+    p = quote("qa", name="Volkov Industriall Grup", discount=0.0)
+    assert evaluate(p, o.state).verdict == "ESCALATE"
+    o.state.record_board_decision("esc-9", "send_quote", True, {})
+    assert evaluate(p.model_copy(update={"refs": ["approval:esc-9"]}), o.state).verdict == "ALLOW"
+    # an approval for another action, or a refused one, never counts
+    o.state.record_board_decision("esc-8", "refund", True, {})
+    o.state.record_board_decision("esc-7", "send_quote", False, {})
+    for ref in ("approval:esc-8", "approval:esc-7"):
+        assert evaluate(p.model_copy(update={"refs": [ref]}), o.state).verdict == "DENY"
