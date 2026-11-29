@@ -101,7 +101,7 @@ Local model on 40 annotated emails ([`eval/results/ollama-a/llm_value.md`](eval/
 | Agents Growth, Delivery, Finance; Fraud FRD-01 to 04 and 06; AML-01, 02, 04, 05, 06 | ✅ |
 | Scenario packs, ablation, Streamlit dashboard, model benchmark, LLM board brief | ✅ |
 
-Known limits: no official simulator or handbook (capacity of 6 person-days per day and cost of 200 per person-day are team assumptions);
+Known limits: the board approves or refuses escalations live, but changes the policy only by editing the versioned YAML files between runs (the policy hash is logged in every decision; no live policy change); no official simulator or handbook (capacity of 6 person-days per day and cost of 200 per person-day are team assumptions);
 the mock simulator varies little between seeds; agent conflict and real-model drift **NOT TESTED**. Details in [`docs/FAILURES.md`](docs/FAILURES.md).
 
 ## Structure

@@ -19,3 +19,5 @@ Seed 1, 30 days, real model (`docs/demo/`): 12 risk scenarios and 7 legitimate c
 ## 4. Responsible AI note
 
 > All operational decisions are made by agents, within the limits of the Constitution. Humans, meeting as a board, approve or refuse escalated actions and change the policy. The cases reserved for the board are listed in the Constitution. The board is responsible for the policy; every agent decision is traceable to the rule and the policy version that allowed it.
+
+*In our implementation the board changes the policy by editing the versioned YAML files between runs; the new `policy_hash` is then written in every decision. A live policy change during a run (and a console page for it) is not implemented.*
