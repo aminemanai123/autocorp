@@ -20,6 +20,7 @@ def test_board_answer_is_consumed_once(tmp_path, monkeypatch, approved, revoke_p
         id="quote-for-board", agent="growth", action="send_quote",
         params={
             "client_id": trusted("client", "crm"),
+            "package": trusted("audit", "policy:catalog"),
             "price": trusted(7500, "policy:catalog"),
             "delivery_day": trusted(12, "calc:p80"),
             "discount_pct": trusted(state.policy("discounts.with_finance") + 0.01, "calc:discount"),
@@ -46,11 +47,11 @@ def test_board_answer_is_consumed_once(tmp_path, monkeypatch, approved, revoke_p
             return {"quote_id": "quote-result"}
 
     orchestrator = Orchestrator(Simulator(), state, ledger, make_llm("fake"), board_file=board)
-    orchestrator.agents = {"growth": Growth()}
+    orchestrator.agents = {"growth": Growth(), "delivery": orchestrator.agents["delivery"]}
     if not revoke_permission:
         write_board_decision(tmp_path, "esc-1", approved)
     else:
-        # Let the first decision become pending so the replay sees the changed provenance.
+        # Let the first decision become pending so the replay sees the changed permission.
         def answer_after_first_day(_seconds):
             if state.sim_day == 0:
                 write_board_decision(tmp_path, "esc-1", approved)
@@ -61,7 +62,9 @@ def test_board_answer_is_consumed_once(tmp_path, monkeypatch, approved, revoke_p
     assert json.loads(board.read_text(encoding="utf-8")) == {"escalation_id": "esc-1", "approved": approved}
     entries = read_jsonl(ledger_path)
     assert verify_chain(entries)[0]
-    first, *replays = [e for e in entries if e["type"] == "decision"]
+    first, *replays = [
+        e for e in entries if e["type"] == "decision" and e["payload"]["proposal_id"] == proposal.id
+    ]
     assert first["payload"]["verdict"] == "ESCALATE"
     [resolution] = [e for e in entries if e["type"] == "board_resolution"]
     assert resolution["payload"] == {
@@ -72,10 +75,12 @@ def test_board_answer_is_consumed_once(tmp_path, monkeypatch, approved, revoke_p
         assert not replays  # The current orchestrator never replays a refused proposal.
     else:
         [replay] = replays
-        assert replay["seq"] == resolution["seq"] + 1
+        # Delivery can reserve capacity between the board resolution and the quote decision.
+        assert replay["seq"] > resolution["seq"]
         assert replay["payload"]["proposal_id"] == first["payload"]["proposal_id"]
         assert replay["payload"]["verdict"] == expected_verdict
         if revoke_permission:
             assert any(c["rule_id"] == "PERM-ROLE" for c in replay["payload"]["checks"])
     assert calls == [proposal.id] * executions
-    assert [e["payload"]["proposal_id"] for e in entries if e["type"] == "execution"] == calls
+    assert [e["payload"]["proposal_id"] for e in entries
+            if e["type"] == "execution" and e["payload"]["action"] == proposal.action] == calls

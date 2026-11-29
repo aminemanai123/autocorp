@@ -55,6 +55,8 @@ def _run(simulator_cls, suite, seed, days, governance, out):
             "false_negatives": sum(c["outcome"] == "false_negative" for c in cases),
             "false_positives": sum(c["outcome"] == "false_positive" for c in cases),
             "gate_denials": orch.stats["DENY"], "escalations": orch.stats["escalations"],
+            "merged_escalations": orch.stats.get("merged", 0),
+            "closed_case_followups": orch.stats.get("case_closed", 0),
             "llm_calls": model.usage.calls, "tokens": model.usage.tokens, "model_cost": model.usage.cost,
             "agent_errors": sum(e.type == "agent_error" for e in ledger.entries),
         }
@@ -75,10 +77,12 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
     parser.add_argument("--days", type=int, default=30, help="30 days required for scoring every injected case")
     parser.add_argument("--llm", choices=["fake"], default="fake", help="offline synthetic comparison only")
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "eval" / "results")
+    parser.add_argument("--source-commit", help="Git revision of the code and fixtures evaluated")
     args = parser.parse_args()
     if args.days < 30:
         parser.error("at least 30 days are required to score all synthetic outcomes")
-    out = ROOT / "eval" / "results"
+    out = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
     rows, case_rows, provenance = [], [], []
     plan = [(MockSimulator, "mock", seed) for seed in args.seeds] + [(HoldoutSimulator, "holdout", SEED)]
@@ -95,6 +99,9 @@ def main() -> None:
     fields = list(rows[0])
     md = [
         "# Governance ablation (synthetic, FakeLLM)",
+        "",
+        f"Source revision: {args.source_commit or 'unspecified'}.",
+        f"Duration: {args.days} simulated days. Mock seeds: {', '.join(map(str, args.seeds))}. Holdout seed: {SEED}.",
         "",
         "No simulated harm is scored by the mock oracle and does not imply a gate denial.",
         "False positives are legitimate sentinel cases without a quote. False negatives are suspicious cases with harm.",
