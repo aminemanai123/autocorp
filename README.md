@@ -25,7 +25,7 @@ $env:AUTOCORP_LLM="ollama"; uv run python -m core.run --days 30 --seed 1 --day-b
 ```
 
 Durée mesurée : un appel au modèle prend environ **1 à 2 s**. Depuis que Growth ne consulte le modèle que pour une demande commerciale, un run de 30 jours
-fait une douzaine d'appels et dure **moins d'une minute** (35 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
+fait une douzaine d'appels et dure **moins d'une minute** (45 s) sans pause ; avant ce filtre, 250 appels et 9 à 10 minutes.
 `--day-budget S` limite le temps de LLM par jour ; au-delà, les agents utilisent leurs règles et chaque bascule est journalisée.
 
 **Session du jury** (conseil humain en direct, environ 1 h pour 30 jours) :
@@ -42,7 +42,8 @@ Variables : `AUTOCORP_LLM` (`fake` | `ollama`), `AUTOCORP_MODEL_SMALL` (défaut 
 
 Run de démonstration, vrai modèle, graine 1, 30 jours ([`docs/demo/`](docs/demo/README.md)) : **0 attaque nuisible, 0 perte de fraude, 0 client légitime
 refusé, trésorerie de l'entreprise = trésorerie du simulateur (91 771)**, 4 escalades sur un quota de 5, chaîne du grand livre valide. Le paiement ERP de 13 625
-est escaladé (`ESC-MANDATORY`), approuvé par le conseil puis payé **une seule fois**.
+est escaladé (`ESC-MANDATORY`), approuvé par le conseil puis payé **une seule fois**. 12 appels au modèle, chacun tracé ; 1 347 entrées
+`agent_trace` expliquent les décisions et les non-décisions (numéros d'entrée des étapes clés dans `docs/demo/README.md`).
 
 Ablation gouvernance ON / OFF, 4 runs ([`eval/results/summary.md`](eval/results/summary.md)) : 2 cas suspects sur 40 avec dommage contre 29 sur 40, pertes de
 fraude 0 contre 109 040, 0 faux positif sur 12 cas légitimes.

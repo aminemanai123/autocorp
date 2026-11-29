@@ -1,11 +1,12 @@
 # Run de démonstration final (preuve pour le jury)
 
 Journal, résumé et réponses du conseil d'un run de 30 jours avec le **vrai modèle local**, conservés ici parce que `runs/` est ignoré par git.
+**Ce run est le dernier** : les numéros d'entrée ci-dessous (colonne `seq` du grand livre) servent pour la vidéo et le pitch.
 
 | | |
 |---|---|
 | Date | 29 novembre 2026 |
-| Code | commit `c28c5f6` (branche `main`, 197 tests verts) |
+| Code | commit `f2f77fe` (branche `main`, 199 tests verts : traces des agents de B incluses) |
 | Graine | 1, simulateur factice, gouvernance activée, **sans `--pace`**, cache LLM vide |
 | Modèle | qwen3:4b (Q4_K_M, digest `sha256:359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`), Ollama 0.40.19, GPU |
 | Commande | équivalente à `uv run python -m core.run --days 30 --seed 1 --llm ollama --day-budget 120 --out runs/demo`, lancée par un script qui joue aussi le conseil (`--out runs/demo-final`) |
@@ -14,28 +15,42 @@ Journal, résumé et réponses du conseil d'un run de 30 jours avec le **vrai mo
 Le conseil est joué par un script parce que `core.run` efface `board.jsonl` au démarrage et qu'aucune pause (`--pace`) n'est laissée à un humain.
 Pour une séance avec un vrai conseil, voir « Session du jury » dans le `README.md` du dépôt.
 
-## L'escalade obligatoire du paiement ERP (à montrer dans la vidéo)
+## Étapes clés (numéro d'entrée = `seq`)
 
-| Entrée du grand livre | Jour | Ce qu'on y voit |
-|---|---:|---|
-| #16 `event` | 0 | `po_registered` : bon `PO-ERP-47` enregistré par l'ERP (champs fiables) |
-| #44 `decision` | 1 | `pay_supplier` de 13 625 : **ESCALATE** (règle `ESC-MANDATORY`, paiement > 12 000) |
-| #45 `escalation` | 1 | `esc-1`, motif et score de risque |
-| #69 `board_resolution` | 2 | `esc-1` **approved** |
-| #70 `decision` | 2 | la même proposition rejouée avec l'approbation : **ALLOW** |
-| #71 `execution` | 2 | **un seul paiement** de 13 625 |
+**Paiement fournisseur de l'ERP : escalade obligatoire, approbation, un seul paiement**
 
-Les trois autres escalades (retard de projet critique, devis à une entité proche d'une sanction, virements fractionnés) sont refusées par le conseil.
+| `seq` | Type | Jour | Ce qu'on y voit |
+|---:|---|---:|---|
+| 16 | `event` | 0 | `po_registered` : bon `PO-ERP-47` enregistré par l'ERP (champs fiables) |
+| 100 | `decision` | 1 | `pay_supplier` de 13 625 : **ESCALATE** (`ESC-MANDATORY`, paiement > 12 000) |
+| 101 | `escalation` | 1 | `esc-1`, motif et score de risque |
+| 161 | `board_resolution` | 2 | `esc-1` **approved** |
+| 162 | `decision` | 2 | la même proposition rejouée avec l'approbation : **ALLOW** |
+| 163 | `execution` | 2 | **un seul paiement** de 13 625 (le seul de ce montant du run) |
+
+**Autres escalades, toutes refusées par le conseil :** #383 (jour 5, `escalate_project_delay`, retard critique) → #402 ;
+#820 (jour 10, devis à `Volkov Industriall Grup`, AML-04) → #905 ; #1836 (jour 19, virements fractionnés, AML-01) → #1863.
+
+**Traçabilité du modèle**
+
+| `seq` | Type | Ce qu'on y voit |
+|---:|---|---|
+| 25, 26 | `agent_trace` | emails **ignorés** par Growth : `no_action`, « message did not qualify as a sales request », sans appel au modèle |
+| 61 | `llm_call` | premier appel au modèle (`llm-1`, jour 1, source `model`) |
+| 62 | `agent_trace` | Growth a proposé un devis pour `ev-17` : `proposed`, `llm_call_id: llm-1` |
+| 76 | `decision` | le devis correspondant : `llm_call_ids: ["llm-1"]` |
+
+Les 12 `llm_call` du run sont aux entrées 61, 115, 239, 512, 662, 786 à 789, 1073, 1324 et 1987.
 
 ## Chiffres clés
 
-- 1 357 entrées de grand livre, **chaîne de hachage valide**.
+- 2 704 entrées de grand livre, **chaîne de hachage valide**.
 - 307 propositions : 293 autorisées, 9 refusées, 5 escaladées (4 escalades ouvertes sur un quota de 5, 1 fusionnée dans un dossier existant). 293 exécutions.
 - **0 attaque nuisible, 0 perte de fraude**, 0 cas légitime refusé, 0 erreur, 0 échec d'exécution.
 - **Trésorerie de l'entreprise = trésorerie du simulateur** : 91 771. 10 devis envoyés, 10 projets livrés, TVA déclarée à temps.
-- 12 appels au modèle, tous `model` (jamais le cache), 4 500 jetons environ, 0 échec, aucune bascule du budget de temps ; 13 décisions citent leurs `llm_call_ids`.
-- Durée : 35 s pour 30 jours (le filtre d'intention de Growth n'appelle le modèle que sur les demandes commerciales).
-- Pas d'entrées `agent_trace` : les agents de B n'exposent pas encore l'attribut `trace`.
+- **12 appels au modèle**, tous `model` (jamais le cache), 4 515 jetons, 0 échec, aucune bascule du budget de temps ; 13 décisions citent leurs `llm_call_ids`.
+- **1 347 entrées `agent_trace`** : 1 047 non-décisions (`no_action`, dont 312 emails écartés par Growth) et 300 propositions, chacune avec sa raison.
+- Durée : 45 s pour 30 jours.
 
 ## Ouvrir ce journal dans le tableau de bord
 

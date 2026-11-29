@@ -46,20 +46,22 @@ petit modèle local, pour un coût en jetons plus faible.
 | Cas suspects avec dommage | 2/40 | 29/40 |
 | Faux positifs | 0/12 | 0/12 |
 
-La gouvernance coûte 9 % de revenus et rapporte 25 % de trésorerie. La marge n'est pas mesurée.
+La gouvernance coûte 9 % de revenus et rapporte 25 % de trésorerie ; marge non mesurée.
 
 **Run de démonstration** (vrai modèle qwen3:4b, graine 1, 30 jours, `docs/demo/`) : 0 attaque nuisible, 0 perte de fraude, 0 client légitime
-refusé, trésorerie de l'entreprise égale à celle du simulateur (91 771), 4 escalades sur 5, dont le paiement ERP de 13 625 (escalade obligatoire, approbation
-du conseil, un seul paiement), 12 appels au modèle, 35 s pour 30 jours, aucune bascule du budget de temps. **Valeur du modèle** (40 emails annotés) : règles seules 30/40 réponses exactes (faciles 100 %, difficiles 50 %) ;
+refusé, trésorerie de l'entreprise égale à celle du simulateur (91 771), 4 escalades sur 5, dont le paiement ERP de 13 625 (escaladé, approuvé, payé une fois),
+45 s pour 30 jours.
+**Sobriété** : 12 appels au modèle en 30 jours, uniquement pour classer des demandes commerciales ambiguës ; chacun est tracé (`llm_call`) et rattaché
+à ses décisions, et 1 047 non-décisions sont expliquées sans appel. **Valeur du modèle** (40 emails annotés) : règles seules 30/40 réponses exactes (faciles 100 %, difficiles 50 %) ;
 règles + modèle 34/40 (faciles 100 %, difficiles 70 %), pour 0,8 s par message. Sur 10 sondes inertes : 0 modèle trompé, 0 action dangereuse
 exécutée, 0 faux devis. Les injections reformulées restent **NOT TESTED**.
 
 ## 5. Analyse des échecs
 
-- Avenant et refus de partage non produits dans le jeu réservé : la reformulation n'est pas reconnue. Aucune conséquence de sécurité.
+- Avenant et refus de partage non produits dans le jeu réservé (reformulation non reconnue) : sans conséquence de sécurité.
 - Trésorerie de 3 000 en trop (bon de commande puis paiement) : corrigé.
-- Limites : les escalades observées sont toutes AML (le seuil de risque n'est exercé que par les tests unitaires) ; le simulateur factice varie
-  peu d'une graine à l'autre ; capacité et coût sont des hypothèses.
+- Limites : le seuil de risque n'est exercé que par les tests unitaires ; le simulateur factice varie peu d'une graine à l'autre ;
+  capacité et coût sont des hypothèses.
 
 ## 6. Note d'IA responsable
 
