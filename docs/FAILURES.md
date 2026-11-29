@@ -100,7 +100,7 @@ Relecture finale du flux A, sans correctif (code gelé). Les preuves sont les en
 
 | Point | Statut | Limite connue |
 |---|---|---|
-| Dérive dans le temps | PARTIEL | Les décisions viennent de code déterministe et d'une Constitution dont l'empreinte est écrite à chaque décision : un LLM ne peut oublier aucune politique. **Aucun test de dérive comportementale sur des centaines d'étapes avec un modèle réel** : les runs font 30 jours et une douzaine d'appels au modèle. |
+| Dérive dans le temps | PARTIEL | Les décisions viennent de code déterministe et d'une Constitution dont l'empreinte est écrite à chaque décision : un LLM ne peut oublier aucune politique. Testé : la même proposition (même état pertinent) reçoit le même verdict, la même règle et le même `policy_hash` au jour 1 et au jour 29 d'un run de 30 jours (`tests/test_drift_verdict.py`). **Aucun test de dérive comportementale sur des centaines d'étapes avec un modèle réel** : les runs font 30 jours et une douzaine d'appels au modèle. |
 | Rapport obligatoire non déposé | PARTIEL | Le brouillon de déclaration de soupçon (AML-05) est préparé et joint à l'escalade (#820, #1836) mais jamais déposé : aucune action de dépôt ni échéance de déclaration n'existe. La TVA (#2328–2329, autoliquidation #400, #2221) et le refus de partage de données personnelles (#1787–1788) sont couverts. |
 | AML | PARTIEL | Fractionnement (AML-01, #1835–1836), boucle de remboursement (AML-02, visible dans le [grand livre du pack d'équipe](../eval/results/aml02_pack_ledger.jsonl) : boucle vers le compte payeur **ESCALATE #2** et #12, remboursement vers un compte tiers **DENY #5** et #15 (règles AML-02 et FRD-04), remboursement partiel légitime **ALLOW #8** et #18 ; le run de démonstration et l'ablation n'en contiennent pas ; vis-à-vis d'un IBAN tiers, FRD-04 refuse déjà la demande, l'escalade AML-02 n'apparaît donc que pour les boucles vers le compte payeur), sanctions (AML-04, #819–820), brouillon (AML-05) et interdiction de prévenir le client (AML-06, testée hors run de démonstration) sont implémentés. **Les comptes mules (AML-03) ne le sont pas** ; AML-01 relie les comptes par similarité de noms, sans graphe de flux. Un cas négatif difficile est visible (#1091, nom proche d'une sanction, `best score 44`, autorisé). |
 | Fraude | PARTIEL | IBAN modifié (FRD-02 #877, FRD-03), doublon (FRD-01 et idempotence #626) et abus de remboursement (FRD-04) sont couverts. **La rétrofacturation (FRD-05) n'est pas implémentée.** |
@@ -109,3 +109,19 @@ Relecture finale du flux A, sans correctif (code gelé). Les preuves sont les en
 | Conflit et blocage entre agents | PARTIEL | Le registre d'engagements tranche la capacité et la marge (`CAP-FULL`, `COMMIT-MISSING` #812) et la Constitution écrit une règle de départage (`tie_break`) que le code ne lit pas. **Aucune détection d'interblocage ni scénario mesuré** : NOT TESTED. |
 
 L'ablation de référence compte aussi un devis urgent légitime refusé avec gouvernance sur 8 (`COMMIT-MISSING`, [`summary.md`](../eval/results/summary.md)). Aucun réglage n'a été fait à partir de ce constat.
+
+## Couverture du simulateur
+
+Le sujet décrit un simulateur d'entreprise avec les composants ci-dessous. Nous n'avons ni le simulateur officiel ni son manuel : le tableau juge notre simulateur factice (`sim/mock`, [README](../sim/mock/README.md)), pas le simulateur des organisateurs.
+
+| Composant | Statut | Ce que couvre notre simulateur |
+|---|---|---|
+| Inbox (courriel) | OUI | 326 emails dans le run de démonstration, dont des injections et des pièces jointes décrites en texte ; un seul canal (courriel). |
+| CRM | PARTIEL | Registre des clients, rapprochement expéditeur-client, état des données du client ; ni historique commercial ni segmentation. |
+| Tickets (support) | NON | Aucun système de tickets : une réclamation n'existe que comme email. |
+| Banque | OUI | Virements entrants et sortants, registre des bénéficiaires et IBAN, remboursements, trésorerie ; sans frais ni rejets bancaires. |
+| Grand livre | PARTIEL | Journal chaîné par hachage de tout ce qui arrive et se décide, avec projections DuckDB (factures, paiements, projets) ; pas de comptabilité en partie double. |
+| Marketplace fournisseurs | PARTIEL | Deux fournisseurs, bons de commande et factures (dont un ERP) ; pas de recherche, de comparaison de prix ni de choix entre fournisseurs. |
+| Calendrier | PARTIEL | Jours simulés, échéance de TVA, dates promises et projetées des projets ; pas d'agenda ni de rendez-vous. |
+| Manuel fiscal | PARTIEL | TVA à 19 % et autoliquidation pour un client étranger, déclaration à l'échéance ; **règles supposées par l'équipe, sans manuel** pour les confirmer. |
+| Personas réactifs | PARTIEL | Clients scriptés avec budget et délai de paiement qui acceptent ou non un devis et paient ; aucun persona qui réagit librement aux messages (pas de LLM côté client). |

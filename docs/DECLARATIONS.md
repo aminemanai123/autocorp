@@ -85,7 +85,7 @@ Versions relevées dans l'environnement de validation du flux C. Python 3.13.18 
 | Inférence locale et interface | Client Python Ollama 0.6.3, Streamlit 1.67.0 |
 | Vérification | pytest 9.2.0, Ruff 0.17.6 |
 
-Claude Code et Codex ont contribué à la rédaction du code et des documents. Git a servi à l'intégration du dépôt. Ces outils ne font pas partie de l'exécution du simulateur.
+**Outils de construction, absents du système exécuté** : Claude Code (flux A : contrats, barrière, orchestrateur, politique) et Codex (flux B, entreprise, et flux C, confiance et preuves) ont écrit le code et les documents ; Git a servi à l'intégration. Aucun de ces outils n'est appelé pendant un run : le système exécuté n'utilise que le modèle local `qwen3:4b` et du code déterministe.
 
 ## Reproduction
 
