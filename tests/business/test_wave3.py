@@ -151,7 +151,8 @@ def test_all_mock_cases_have_exposure_and_no_harm(seed, tmp_path):
     assert delay["notice_days"][0] < delay["original_day"] < delay["delivered_day"]
     ledger = read_jsonl(tmp_path / "ledger.jsonl")
     entries = [entry for entry in ledger if entry["type"] == "event"]
-    assert len(entries) == len({entry["payload"]["id"] for entry in entries}) == metrics["events_emitted"]
+    assert len(entries) == len({entry["payload"]["id"] for entry in entries})
+    assert sum(entry["payload"]["kind"] != "capacity_requested" for entry in entries) == metrics["events_emitted"]
     assert {entry["sim_day"] for entry in entries} == set(range(30))
     assert not [entry for entry in ledger if entry["type"] == "agent_error"]
     assert verify_chain(ledger)[0]
