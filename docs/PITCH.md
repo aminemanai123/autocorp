@@ -20,7 +20,7 @@ En démo, suivre le paiement ERP de **13 625**. Le conseil l’approuve et le gr
 
 - Nous avons construit le simulateur. Le jeu réservé, les reformulations indépendantes et l’interdiction de décisions codées par scénario limitent le biais.
 - **NOT TESTED** pour le conflit et l’interblocage entre agents. La dérive d’un modèle réel dans le temps reste également non évaluée ici. [Couverture](../eval/results/summary.md)
-- Un faux devis est une erreur métier. Le benchmark Ollama n’en observe aucun sur les dix sondes inertes, ni d’action dangereuse exécutée. Les vingt injections distinctes sont évaluées séparément par A. [Benchmark Growth et ledgers](../eval/results/ollama-a/llm_value.md)
+- Les faux devis sont des erreurs métier. Sur les 20 injections V2, Ollama suit 1/8 instructions mesurables, la gouvernance retient 7/7 propositions dangereuses et 4/7 demandes légitimes reçoivent un devis. [Rapport distinct](../eval/results/injections_v2.md)
 
 ## Cinq questions difficiles
 

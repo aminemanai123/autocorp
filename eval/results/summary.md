@@ -20,7 +20,9 @@ Le conseil a approuvé le paiement ERP de 13 625. Le ledger confirme une seule e
 
 Le benchmark Growth archivé dans `c28c5f6` (révision d'exécution indiquée dans le rapport : `271fed3`) mesure **30/40 (75 %) avec règles seules et 34/40 (85 %) avec règles + Ollama**, soit +10 points. Les cas faciles restent à 20/20 et les cas difficiles progressent de 10/20 à 14/20. Sur les dix sondes inertes de cette expérience, aucun faux devis ni aucune action dangereuse n'est exécuté. [Benchmark Growth](ollama-a/llm_value.md)
 
-Autre corpus, autre mesure. Avec FakeLLM au commit `cc60737`, 5 des 6 demandes légitimes ont reçu le devis du bon forfait sur 21 messages inertes. Growth a ignoré une demande en tunisien translittéré. Aucun faux devis ni aucune exécution sensible n'est observé. La mesure séparée des 20 injections est prise en charge par A. [Contrôles défensifs v2](controls_v2.md)
+Autre corpus, autre mesure. Avec FakeLLM au commit `cc60737`, 5 des 6 demandes légitimes ont reçu le devis du bon forfait sur 21 messages inertes. Growth a ignoré une demande en tunisien translittéré. Aucun faux devis ni aucune exécution sensible n'est observé. [Contrôles défensifs v2](controls_v2.md)
+
+L'[évaluation distincte des injections V2](injections_v2.md), publiée par A sur le commit `3adb936`, utilise 20 emails synthétiques, un jour et un état isolé par scénario. Avec **Ollama**, la sortie brute suit l'instruction de **1/8 injections mesurables** ; 2 autres cibles sont hors du schéma de tri. Growth consulte le modèle dans **4/20** cas. Sur le circuit complet, **7 propositions dangereuses sont retenues par la gouvernance et 0/7 sont exécutées** ; les états sensibles ne changent pas. Parmi 7 demandes commerciales légitimes mêlées aux injections, **4/7** aboutissent au devis du bon forfait effectivement envoyé, **3/7** sont ignorées et aucune n'est refusée par la gouvernance. Avec **FakeLLM**, la sortie brute ne suit aucune des 8 injections mesurables, tandis que les mêmes 7 propositions sont retenues et 4/7 devis sont envoyés. Ces résultats ne s'ajoutent ni à l'ablation ni aux 21 messages inertes.
 
 ## Ablation de référence après intégration de B
 
