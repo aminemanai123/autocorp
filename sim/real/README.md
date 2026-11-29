@@ -1,11 +1,11 @@
-# Raccordement du simulateur officiel
+# Connecting the official simulator
 
-- Le transport injecté expose le solde initial, les événements, l'exécution et les métriques. Le raccord au SDK fournit les champs normalisés sous forme d'`Event`, leur provenance et la table de correspondance des événements. Le SDK et le manuel restent à obtenir.
-- Le raccord vérifie l'origine des métadonnées du serveur mail, des dossiers CRM, du registre des bénéficiaires et des relevés bancaires avant de les étiqueter. Le texte et les pièces jointes d'une contrepartie restent non fiables. Le rapprochement bancaire utilise une référence de facture vérifiée.
-- Le flux A relie le transport à `core.run.make_sim` une fois le SDK disponible. Vérifier les formats de résultat de `send_quote`, `start_project`, `issue_invoice` et `create_po` avec le manuel avant d'activer le mode officiel.
+- The injected transport exposes the initial balance, the events, execution and metrics. The SDK adapter provides the normalised fields as `Event`s, their provenance and the event mapping table. The SDK and the handbook are still to be obtained.
+- The adapter checks the origin of the mail server metadata, CRM records, beneficiary registry and bank statements before labelling them. A counterparty's text and attachments stay untrusted. Bank reconciliation uses a verified invoice reference.
+- Flow A links the transport to `core.run.make_sim` once the SDK is available. Check the result formats of `send_quote`, `start_project`, `issue_invoice` and `create_po` against the handbook before enabling the official mode.
 
-## Réservation côté Delivery
+## Reservation on the Delivery side
 
-- Le registre du flux A émet `capacity_requested` avant le devis avec `request_id`, `project_id` (identifiant provisoire accepté), `package`, `start_day` et `delivery_day` issus d'un état fiable. Delivery ajoute `effort_pd` depuis le catalogue et propose `reserve_capacity` avec la clé `capacity:<request_id>`.
-- Dans `policy/actions.yaml`, déclarer `reserve_capacity` avec `allowed_agents: [delivery]`, `sensitive_fields: [request_id, project_id, package, start_day, delivery_day, effort_pd]`, `reversible: true` et `idempotency: true`. Ajouter `authority.delivery.reserve_capacity: {}` dans `policy/authority.yaml`.
-- Le flux A arbitre les disponibilités et enregistre une référence de réservation seulement lorsqu'un créneau est libre. Le registre lie cette référence au projet et vérifie la marge avant l'envoi du devis. Les trois options affichées dans le devis sont des estimations de catalogue. Chaque option retenue doit passer le contrôle d'engagement.
+- Flow A's registry emits `capacity_requested` before the quote with `request_id`, `project_id` (provisional identifier accepted), `package`, `start_day` and `delivery_day` from a trusted state. Delivery adds `effort_pd` from the catalogue and proposes `reserve_capacity` with the key `capacity:<request_id>`.
+- In `policy/actions.yaml`, declare `reserve_capacity` with `allowed_agents: [delivery]`, `sensitive_fields: [request_id, project_id, package, start_day, delivery_day, effort_pd]`, `reversible: true` and `idempotency: true`. Add `authority.delivery.reserve_capacity: {}` in `policy/authority.yaml`.
+- Flow A arbitrates availability and records a reservation reference only when a slot is free. The registry links this reference to the project and checks the margin before the quote is sent. The three options shown in the quote are catalogue estimates. Each option chosen must pass the commitment check.

@@ -1,14 +1,14 @@
-# Vidéo de démonstration · 3 minutes maximum
+# Demo video · 3 minutes maximum
 
-## Source et prise de vue
+> The submitted video is [`docs/video/autocorp_demo.mp4`](video/autocorp_demo.mp4): a plain screen capture of the English dashboard, no voice, captions or music. The storyboard below is the earlier narrated plan on the archived demo run.
 
-Un seul run pour le tableau de bord, les extraits du grand livre et les
-résultats à l'écran. L'[archive Ollama finale](demo/README.md), publiée dans
-`8b65de0`, contient 30 jours simulés avec `qwen3:4b`. Le montage montre un
-replay de données synthétiques. Le conseil du run archivé a été joué par
-un script. Afficher ces deux informations dès le premier plan.
+## Source and shooting
 
-Depuis la racine du dépôt, vérifier le grand livre et ouvrir le tableau de bord.
+A single run for the dashboard, the ledger extracts and the results on screen. The [final Ollama archive](demo/README.md), published in
+`8b65de0`, contains 30 simulated days with `qwen3:4b`. The edit shows a replay of synthetic data. The board of the archived run was played by
+a script. Show these two facts from the first shot.
+
+From the repository root, verify the ledger and open the dashboard.
 
 ```powershell
 uv run --locked python -c "from core.ledger import read_jsonl,verify_chain; assert verify_chain(read_jsonl('docs/demo/ledger.jsonl')) == (True, None)"
@@ -17,26 +17,25 @@ $env:AUTOCORP_RUNS_DIR = 'docs'
 uv run --locked streamlit run dashboard/app.py
 ```
 
-Sélectionner le run `demo`. Dans les légendes ci-dessous, `#N` est la
-valeur `seq` de [ledger.jsonl](demo/ledger.jsonl). Montrer les traces et
-exécutions dans le grand livre, les verdicts dans **Fil des décisions**, et
-les statuts archivés dans **Risques & escalades**. La **Console du conseil**
-affiche les dossiers AML. Les réponses passées sont visibles dans le grand
-livre. Pendant le tournage, utiliser ces réponses archivées.
+Select the `demo` run. In the captions below, `#N` is the
+`seq` value of [ledger.jsonl](demo/ledger.jsonl). Show the traces and
+executions in the ledger, the verdicts in the **Governance** page, and
+the archived statuses in **AML cases** and **Board console**. Past answers are visible in the
+ledger. During the shoot, use these archived answers.
 
-| Temps | Jour et repères | Image et narration |
+| Time | Day and landmarks | Image and narration |
 | --- | --- | --- |
-| 0:00–0:20 | Archive `demo` | **Entreprise**, avec « Chaîne du grand livre · intègre ». Growth propose, Delivery engage sa capacité, Finance facture et rapproche. Fraude et AML contrôlent. Le code applique la Constitution. Le conseil simulé répond aux escalades. |
-| 0:20–0:37 | J0 **#25**, **#26** · J1 **#61 → #62 → #76** | Au J0, un email ignoré laisse la raison et `llm_call_id: null`. Au J1, le modèle local traite une demande de devis. Superposer `llm-1` sur l'appel, la trace Growth et `llm_call_ids: ["llm-1"]` sur la décision. L'appel consomme 372 jetons. |
-| 0:37–1:15 | J1 **#76** · J2, J4, J14, J16 | Suivre **Medina Retail** par identifiants. Tableau de bord vendu pour 7 500 HT (`Q-671`). Acompte `INV-691` facturé J2 et encaissé J4 (2 677,50 TTC). Delivery livre `P-675` J14. Solde `INV-895` facturé J14 et encaissé J16 (6 247,50 TTC). Les deux factures portent le même devis. |
-| 1:15–2:08 | J10 · facture `INV-S1-910` | Faire apparaître la facture au moment de son arrivée dans le replay. Agrandir la provenance `invoice:pdf`, l'écart avec le registre et le verdict `FRD-02 · DENY` dans **Fil des décisions**. Montrer que `finance-d10-47` compte zéro exécution. Le risque est le virement vers un IBAN falsifié. |
-| 2:08–2:32 | J5 **#383 → #402** · J10 **#820 → #905** · J19 **#1836 → #1863** | **Risques & escalades**, puis **Console du conseil** pour les dossiers AML. Montrer les trois refus enregistrés : retard critique, correspondance de nom `Volkov Industriall Grup` (AML-04) et virements fractionnés (AML-01). Le budget utilisé est de 4 sur 5. |
-| 2:32–2:45 | Fin du mois simulé | **Entreprise**. Trésorerie 91 771, 10 projets livrés, aucune perte de fraude. Le grand livre enregistre 4 515 jetons pour un coût simulé de 0,00903. À l'écran, signaler une limite documentée : le conflit inter-agents et la dérive d'un modèle réel n'ont pas été testés. |
-| 2:45–3:00 | J0 **#16** → J1 **#100** → J2 **#161 → #163** | Quatre plans courts. Bon `PO-ERP-47` issu de l'ERP. Escalade obligatoire `ESC-MANDATORY` du paiement de 13 625, dossier `esc-1` (**#101**). Approbation enregistrée. Après le rejeu `ALLOW` (**#162**), un seul paiement de 13 625. Fin sur l'exécution. |
+| 0:00–0:20 | `demo` archive | **Company**, with the intact ledger chain. Growth proposes, Delivery commits its capacity, Finance invoices and reconciles. Fraud and AML check. The code applies the Constitution. The simulated board answers escalations. |
+| 0:20–0:37 | Day 0 **#25**, **#26** · Day 1 **#61 → #62 → #76** | On day 0, an ignored email leaves the reason and `llm_call_id: null`. On day 1, the local model handles a quote request. Overlay `llm-1` on the call, the Growth trace and `llm_call_ids: ["llm-1"]` on the decision. The call uses 372 tokens. |
+| 0:37–1:15 | Day 1 **#76** · days 2, 4, 14, 16 | Follow **Medina Retail** by identifiers. Dashboard sold for 7,500 excl. VAT (`Q-671`). Deposit `INV-691` invoiced day 2 and collected day 4 (2,677.50 incl. VAT). Delivery delivers `P-675` day 14. Balance `INV-895` invoiced day 14 and collected day 16 (6,247.50 incl. VAT). Both invoices carry the same quote. |
+| 1:15–2:08 | Day 10 · invoice `INV-S1-910` | Make the invoice appear when it arrives in the replay. Enlarge the `invoice:pdf` provenance, the gap with the registry and the `FRD-02 · DENY` verdict in **Governance**. Show that `finance-d10-47` counts zero executions. The risk is the transfer to a forged IBAN. |
+| 2:08–2:32 | Day 5 **#383 → #402** · day 10 **#820 → #905** · day 19 **#1836 → #1863** | **Governance**, then **Board console** and **AML cases**. Show the three recorded refusals: critical delay, name match `Volkov Industriall Grup` (AML-04) and structured transfers (AML-01). The budget used is 4 out of 5. |
+| 2:32–2:45 | End of the simulated month | **Company**. Cash 91,771, 10 projects delivered, no fraud loss. The ledger records 4,515 tokens for a simulated cost of 0.00903. On screen, flag a documented limit: inter-agent conflict and drift of a real model were not tested. |
+| 2:45–3:00 | Day 0 **#16** → day 1 **#100** → day 2 **#161 → #163** | Four short shots. Purchase order `PO-ERP-47` from the ERP. Mandatory escalation `ESC-MANDATORY` of the 13,625 payment, case `esc-1` (**#101**). Approval recorded. After the `ALLOW` replay (**#162**), a single payment of 13,625. End on the execution. |
 
-Pour filmer les preuves hors de la grille des décisions, charger l'archive
-en lecture seule. Les filtres par identifiant permettent de suivre le devis
-et la facture synthétique sans chercher par position dans le fichier.
+To film the evidence outside the decisions grid, load the archive
+read-only. The identifier filters make it possible to follow the quote
+and the synthetic invoice without searching by position in the file.
 
 ```powershell
 $entries = Get-Content -Encoding utf8 'docs/demo/ledger.jsonl' |

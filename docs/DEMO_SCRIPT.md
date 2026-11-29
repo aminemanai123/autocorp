@@ -1,13 +1,15 @@
-# AutoCorp Data Studio · Démo jury
+# AutoCorp Data Studio · Jury demo
 
-**4 min 20 à l’oral.** Une personne parle, une autre pilote les écrans. Le jury peut accepter ou refuser un paiement fournisseur de 13 625 dans le simulateur. Le mois complet est présenté à partir du [run final archivé](demo/README.md).
+**4 min 20 spoken.** One person speaks, another drives the screens. The jury can approve or refuse a supplier payment of 13,625 in the simulator. The full month is presented from the [archived final run](demo/README.md).
 
-## Avant de projeter
+> Note: page names refer to the English dashboard: Company, Commercial flow, Agents, Governance, AML cases, Board console, Ledger, Evaluations.
 
-Depuis la racine du dépôt, vérifier l’archive. Ouvrir les deux tableaux de bord dans des onglets distincts et garder le terminal de lecture à côté.
+## Before projecting
+
+From the repository root, verify the archive. Open the two dashboards in separate tabs and keep the reading terminal next to them.
 
 ```powershell
-# Terminal archive · ouvrir http://127.0.0.1:8502 et sélectionner demo.
+# Archive terminal · open http://127.0.0.1:8502 and select demo.
 uv run --locked python -c "from core.ledger import read_jsonl,verify_chain; assert verify_chain(read_jsonl('docs/demo/ledger.jsonl')) == (True, None)"
 uv run --locked python scripts/verify_demo_traces.py docs/demo/ledger.jsonl
 $env:AUTOCORP_RUNS_DIR = 'docs'
@@ -15,23 +17,23 @@ uv run --locked streamlit run dashboard/app.py --server.headless true --server.a
 ```
 
 ```powershell
-# Terminal simulation · lancer environ deux minutes avant la prise de parole.
+# Simulation terminal · start about two minutes before speaking.
 $live = 'runs/jury-oral'
-if (Test-Path -LiteralPath $live) { throw 'Choisir un dossier neuf et reporter son chemin dans le terminal de lecture.' }
+if (Test-Path -LiteralPath $live) { throw 'Choose a new folder and put its path in the reading terminal.' }
 $env:AUTOCORP_MODEL_SMALL = 'qwen3:4b'
 $env:AUTOCORP_LLM_CACHE = Join-Path $live 'llm-cache'
 uv run --locked python -m core.run --days 3 --seed 1 --llm ollama --day-budget 120 --pace 120 --out $live
 ```
 
 ```powershell
-# Terminal dashboard live · après la création du ledger, ouvrir http://127.0.0.1:8501.
+# Live dashboard terminal · after the ledger is created, open http://127.0.0.1:8501.
 $env:AUTOCORP_RUNS_DIR = 'runs'
 uv run --locked streamlit run dashboard/app.py --server.headless true --server.address 127.0.0.1 --server.port 8501
 ```
 
-Dans le tableau de bord live, choisir `jury-oral`. Attendre hors antenne que **Console du conseil** affiche le dossier ERP avec les boutons de réponse et que `Show-LiveModel` affiche un appel J1 de source `model`. Lancer le chrono dès que les deux sont visibles. La pause de 120 secondes après chaque journée laisse au jury le temps de répondre. Si le jury donne le départ avant que le dossier soit prêt, passer au plan B. Le [README](../README.md) décrit la session complète de 30 jours.
+In the live dashboard, choose `jury-oral`. Wait off-air until **Board console** shows the ERP case with the answer buttons and `Show-LiveModel` shows a day-1 call with source `model`. Start the clock as soon as both are visible. The 120-second pause after each day gives the jury time to answer. If the jury gives the start before the case is ready, switch to plan B. The [README](../README.md) describes the full 30-day session.
 
-Préparer ces commandes dans le terminal de lecture. `#N` désigne le champ `seq` **dans l’archive**. En direct, pointer le `seq` affiché à côté du type d’entrée.
+Prepare these commands in the reading terminal. `#N` is the `seq` field **in the archive**. Live, point to the `seq` displayed next to the entry type.
 
 ```powershell
 $live = 'runs/jury-oral'
@@ -42,11 +44,11 @@ function Read-Ledger([string]$Folder) {
 $archive = Read-Ledger 'docs/demo'
 
 function Show-Proof($Rows) {
-    $Rows | Format-Table seq, sim_day, type, @{Label='Preuve'; Expression={
+    $Rows | Format-Table seq, sim_day, type, @{Label='Proof'; Expression={
         $p = $_.payload
         $rules = $p.checks | Where-Object verdict -eq 'ESCALATE' | ForEach-Object { $_.rule_id }
         $traceReason = if ($_.type -eq 'agent_trace') { $p.reason }
-        $tokenCount = if ($_.type -eq 'llm_call') { "$($p.tokens) jetons" }
+        $tokenCount = if ($_.type -eq 'llm_call') { "$($p.tokens) tokens" }
         (@($p.kind, $p.payload.po_id.value, $p.payload.po_id.trust, $p.payload.po_id.source,
            $p.action, $p.id, $p.escalation_id, $p.proposal_id, $p.verdict, $p.status,
            $p.decision, $traceReason, $p.source, $p.llm_call_id, $tokenCount,
@@ -79,25 +81,25 @@ function Show-LiveERP {
         ($_.type -eq 'board_resolution' -and $_.payload.escalation_id -eq $id) -or
         ($_.type -in 'decision','escalation','execution' -and $_.payload.proposal_id -eq $proposal)
     })
-    'Exécutions du paiement = ' + @($log | Where-Object {
+    'Payment executions = ' + @($log | Where-Object {
         $_.type -eq 'execution' -and $_.payload.proposal_id -eq $proposal
     }).Count
 }
 ```
 
-## Conducteur
+## Running order
 
-| Temps | Commande et écran | Entrée à pointer | À dire |
+| Time | Command and screen | Entry to point at | To say |
 | --- | --- | --- | --- |
-| 0:00–0:30 | `Show-LiveERP` puis **Fil des décisions** du live. Pointer `ESC-MANDATORY` sur `pay_supplier`. | Live · bon ERP, décision et dossier. Équivalents archivés **#16**, **#100**, **#101**. | « Voici une facture de 13 625. Son bon de commande est au registre et le montant a été vérifié. AutoCorp est une agence data gérée par des agents. Au-dessus de 12 000, sa politique confie la décision de payer au conseil. Aujourd’hui, le conseil, c’est vous. » |
-| 0:30–1:10 | `Show-LiveERP` puis **Console du conseil** du live. Montrer le dossier `esc-1` en attente. Après le choix, cliquer une fois sur **Approuver** ou **Refuser**. À 1:10, poursuivre même si le jury s’abstient. | Live · dossier `esc-1`. Équivalent archivé **#101**. | « La console vous donne le montant, le motif et l’échéance. Approuvez-vous ce paiement ? » [Attendre la réponse.] « La console enregistre votre choix. Le simulateur le traitera au jour suivant. » [En cas d’abstention, dire « À l’échéance, la politique prévoit un refus. »] |
-| 1:10–1:55 | `Show-Archive 25,26,61,62,76` · ouvrir l’archive, **Fil des décisions**, garder `ALLOW` seul dans **Verdict** et `growth` seul dans **Agent**. Montrer **#76** dans la grille, les autres lignes dans le terminal. | J0 **#25–26** · J1 **#61 → #62 → #76**. | « Regardons maintenant comment les agents vendent. » [À la première ouverture de l’archive.] « Ce mois archivé a tourné avec Ollama. Un script a joué le conseil. » [Pointer les traces.] « Growth écarte ici deux emails sans appeler le modèle. Sur une demande de devis, le même identifiant relie l’appel au modèle, la proposition de Growth et l’autorisation d’envoyer le devis. Cet appel a consommé 372 jetons. » |
-| 1:55–2:45 | Revenir au live, cliquer sur **Rafraîchir** puis ouvrir **Risques & escalades**. Relancer `Show-LiveERP` au J2. Si le résultat manque encore à 2:35, ouvrir l’archive et lancer `Show-Archive 161,162,163`. | Live · réponse, décision et éventuelle exécution du même dossier. Équivalents archivés **#161–163**. | [Si approuvé et une exécution est visible.] « Votre approbation est au grand livre. La proposition repasse les contrôles, reçoit l’autorisation, puis le simulateur règle 13 625 une seule fois. » [Si refus ou expiration.] « Le journal affiche le refus. Ce paiement compte zéro exécution. » [Si bascule.] « Le résultat du direct est encore en attente. Dans l’archive, le conseil a approuvé, le code a autorisé le rejeu et le simulateur a payé une seule fois. » |
-| 2:45–3:30 | `Show-Archive 383,402,820,905,1836,1863` · archive, **Risques & escalades**, puis **Console du conseil** et ouvrir les dossiers AML `esc-3`, `esc-4`. | J5 `esc-2` **#383 → #402** · J10 `esc-3` **#820 → #905** · J19 `esc-4` **#1836 → #1863**. | « Dans ce mois archivé, le conseil a examiné aussi un retard critique, un nom proche d’un nom sous sanctions et des virements fractionnés. Il a refusé ces trois dossiers. Avec le paiement ERP, cela fait quatre dossiers ouverts sur les cinq prévus. » |
-| 3:30–4:20 | `Show-Archive 163` · archive, **Entreprise**. Pointer la trésorerie, la perte de fraude et le badge de chaîne intègre. Laisser la ligne d’exécution affichée dans le terminal. | J2 **#163**, dernière étape du paiement ERP. Bilan dans le [résumé archivé](demo/summary.json). | « Sur trente jours dans notre simulateur, l’agence a livré dix projets. Elle termine avec 91 771 de trésorerie et zéro perte de fraude. Depuis la ligne du paiement, vous pouvez remonter au bon de commande et à la décision qui l’a débloqué. » |
+| 0:00–0:30 | `Show-LiveERP` then the live **Governance** page. Point at `ESC-MANDATORY` on `pay_supplier`. | Live · ERP order, decision and case. Archived equivalents **#16**, **#100**, **#101**. | "Here is an invoice of 13,625. Its purchase order is in the registry and the amount has been verified. AutoCorp is a data agency run by agents. Above 12,000, its policy gives the decision to pay to the board. Today, the board is you." |
+| 0:30–1:10 | `Show-LiveERP` then the live **Board console**. Show case `esc-1` pending. After the choice, click **Approve** or **Refuse** once. At 1:10, carry on even if the jury abstains. | Live · case `esc-1`. Archived equivalent **#101**. | "The console gives you the amount, the reason and the deadline. Do you approve this payment?" [Wait for the answer.] "The console records your choice. The simulator will process it the next day." [If they abstain, say "At the deadline, the policy provides a refusal."] |
+| 1:10–1:55 | `Show-Archive 25,26,61,62,76` · open the archive, **Governance**, keep only `ALLOW` in **Verdict** and `growth` in **Agent**. Show **#76** in the grid, the other lines in the terminal. | Day 0 **#25–26** · day 1 **#61 → #62 → #76**. | "Now let's look at how the agents sell." [On first opening the archive.] "This archived month ran with Ollama. A script played the board." [Point at the traces.] "Growth discards two emails here without calling the model. On a quote request, the same identifier links the model call, Growth's proposal and the authorisation to send the quote. This call used 372 tokens." |
+| 1:55–2:45 | Return to live, click **Refresh** then open **Governance**. Rerun `Show-LiveERP` on day 2. If the result is still missing at 2:35, open the archive and run `Show-Archive 161,162,163`. | Live · answer, decision and possible execution of the same case. Archived equivalents **#161–163**. | [If approved and an execution is visible.] "Your approval is in the ledger. The proposal passes the checks again, receives the authorisation, then the simulator settles 13,625 exactly once." [If refused or expired.] "The journal shows the refusal. This payment counts zero executions." [If switching.] "The live result is still pending. In the archive, the board approved, the code authorised the replay and the simulator paid once." |
+| 2:45–3:30 | `Show-Archive 383,402,820,905,1836,1863` · archive, **Governance**, then **AML cases** and open `esc-3`, `esc-4`. | Day 5 `esc-2` **#383 → #402** · day 10 `esc-3` **#820 → #905** · day 19 `esc-4` **#1836 → #1863**. | "In this archived month, the board also examined a critical delay, a name close to a sanctioned name and structured transfers. It refused these three cases. With the ERP payment, that makes four cases opened out of the five allowed." |
+| 3:30–4:20 | `Show-Archive 163` · archive, **Company**. Point at cash, the fraud loss and the intact-chain badge. Leave the execution line shown in the terminal. | Day 2 **#163**, last step of the ERP payment. Result in the [archived summary](demo/summary.json). | "Over thirty days in our simulator, the agency delivered ten projects. It ends with 91,771 of cash and zero fraud loss. From the payment line, you can trace back to the purchase order and to the decision that unlocked it." |
 
-## Plan B · Ollama ou direct indisponible
+## Plan B · Ollama or live unavailable
 
-- Dès le départ, choisir ce plan si le préchauffage échoue, si aucun appel J1 de source `model` n’est vérifiable ou si le dossier ERP est indisponible. Si le direct décroche en cours d’oral, reprendre au repère archivé de la ligne en cours. Dire à la bascule « Je passe à notre run archivé de trente jours, exécuté avec Ollama. Le conseil y était joué par un script. »
-- Ouvrir l’archive `demo`. Pour l’ouverture, lancer `Show-Archive 16,100,101` et montrer **Fil des décisions**. Au moment du choix, garder le dossier `esc-1` visible dans **Risques & escalades** et demander au jury ce qu’il déciderait. L’archive affiche la réponse déjà enregistrée. Au dénouement, lancer `Show-Archive 161,162,163` et pointer l’unique exécution. Reprendre les autres étapes aux mêmes horaires.
-- Si la console renvoie une erreur après un clic en direct, vérifier l’état du dossier dans **Risques & escalades** avant toute autre action. Passer à l’archive si le résultat reste indéterminé.
+- From the start, choose this plan if the warm-up fails, if no day-1 call with source `model` is verifiable or if the ERP case is unavailable. If the live drops out during the talk, resume at the archived landmark of the current line. Say at the switch: "I'm switching to our archived thirty-day run, executed with Ollama. The board there was played by a script."
+- Open the `demo` archive. For the opening, run `Show-Archive 16,100,101` and show **Governance**. At the moment of the choice, keep case `esc-1` visible in **Board console** and ask the jury what they would decide. The archive shows the answer already recorded. At the resolution, run `Show-Archive 161,162,163` and point at the single execution. Resume the other steps at the same times.
+- If the console returns an error after a live click, check the case state in **Board console** before any other action. Switch to the archive if the result stays undetermined.

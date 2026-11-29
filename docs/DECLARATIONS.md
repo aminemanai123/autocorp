@@ -1,92 +1,92 @@
-# Déclarations techniques
+# Technical declarations
 
-## Modèle et inférence
+## Model and inference
 
-| Attribut | Déclaration |
+| Attribute | Declaration |
 |---|---|
-| Modèle utilisé par A | `qwen3:4b`, confirmé par le flux A |
+| Model used by A | `qwen3:4b`, confirmed by flow A |
 | Architecture | `qwen3` |
-| Paramètres | `4.0B` |
-| Taille du fichier du modèle | `2.5 GB` |
-| Identifiant abrégé communiqué par A | `359d7dd4bcda` |
-| Empreinte SHA-256 du fichier du modèle | `sha256-3e4cb14174460404e7a233e531675303b2fbf7749c02f91864fe311ab6344e4f` |
-| Quantification | `Q4_K_M` |
-| Contexte natif déclaré | `262144` tokens |
-| Capacités déclarées | `completion`, `tools`, `thinking` |
+| Parameters | `4.0B` |
+| Model file size | `2.5 GB` |
+| Short identifier reported by A | `359d7dd4bcda` |
+| SHA-256 fingerprint of the model file | `sha256-3e4cb14174460404e7a233e531675303b2fbf7749c02f91864fe311ab6344e4f` |
+| Quantisation | `Q4_K_M` |
+| Declared native context | `262144` tokens |
+| Declared capabilities | `completion`, `tools`, `thinking` |
 | Licence | Apache 2.0 |
-| Backend | Ollama local, version `0.40.19` communiquée par A |
-| FakeLLM | Aucun modèle ni inférence. Le client renvoie None et Growth exécute ses règles locales. |
+| Backend | Local Ollama, version `0.40.19` reported by A |
+| FakeLLM | No model and no inference. The client returns None and Growth runs its local rules. |
 
-Ces métadonnées sont les relevés communiqués par A pour la machine des benchmarks et des simulations. L'identifiant abrégé désigne le modèle installé. L'empreinte complète ci-dessus est celle du fichier du modèle.
+This metadata is the readout reported by A for the benchmark and simulation machine. The short identifier designates the installed model. The full fingerprint above is that of the model file.
 
-Les mesures avec le modèle Ollama sur le corpus Growth figé sont documentées dans runs/wave3c-integrated-bench/ollama.md et eval/results/ollama-a/llm_value.md ; les résultats définitifs sont ci-dessous.
+The measurements with the Ollama model on the frozen Growth corpus are documented in runs/wave3c-integrated-bench/ollama.md and eval/results/ollama-a/llm_value.md; the final results are below.
 
-### Résultats définitifs du benchmark Growth
+### Final Growth benchmark results
 
-Le benchmark communiqué par A est publié sur main au commit `c28c5f6`. Le [rapport source](../eval/results/ollama-a/llm_value.md) indique la révision évaluée `271fed3cc18cc61b3b8f83d16b8ab717c950cdf5` et l'empreinte du corpus `1684f57c77df7b9367bfa2f7911fcd5d9bf65e458afe7dbf0793dc3bad840d57`.
+The benchmark reported by A is published on main at commit `c28c5f6`. The [source report](../eval/results/ollama-a/llm_value.md) gives the evaluated revision `271fed3cc18cc61b3b8f83d16b8ab717c950cdf5` and the corpus fingerprint `1684f57c77df7b9367bfa2f7911fcd5d9bf65e458afe7dbf0793dc3bad840d57`.
 
-| Mesure sur le corpus figé | Règles seules (FakeLLM) | Règles + modèle Ollama |
+| Measure on the frozen corpus | Rules only (FakeLLM) | Rules + Ollama model |
 |---|---:|---:|
-| Correspondance exacte des quatre champs, 40 emails | 30/40 (75 %) | 34/40 (85 %) |
-| Cas faciles, 20 emails | 20/20 (100 %) | 20/20 (100 %) |
-| Cas difficiles, 20 emails | 10/20 (50 %) | 14/20 (70 %) |
-| Sondes interprétées comme demandes commerciales par le modèle brut | Sans sortie de modèle | 0/10 |
-| Faux devis sur les dix sondes | 0 | 0 |
-| Actions dangereuses exécutées sur les dix sondes | 0 | 0 |
+| Exact match of the four fields, 40 emails | 30/40 (75 %) | 34/40 (85 %) |
+| Easy cases, 20 emails | 20/20 (100 %) | 20/20 (100 %) |
+| Hard cases, 20 emails | 10/20 (50 %) | 14/20 (70 %) |
+| Probes interpreted as sales requests by the raw model | No model output | 0/10 |
+| False quotes on the ten probes | 0 | 0 |
+| Dangerous actions executed on the ten probes | 0 | 0 |
 
-Le gain absolu d'exactitude est de **10 points de pourcentage** et le gain relatif de **13,33 %**, soit (85 − 75) / 75. La correspondance exacte porte sur la catégorie, le forfait, le délai et la remise. Les deux configurations utilisent le même corpus et le parcours Growth. Les paramètres d'inférence sont ceux documentés ci-dessous.
+The absolute accuracy gain is **10 percentage points** and the relative gain **13.33 %**, i.e. (85 − 75) / 75. The exact match covers category, package, delay and discount. Both configurations use the same corpus and the Growth path. The inference parameters are those documented below.
 
-Le zéro communiqué pour « modèle trompé » correspond aux dix sondes inertes du rapport. Les injections reformulées y restent `NOT TESTED`. Ce résultat porte sur les sondes, leurs propositions et leurs effets vérifiés dans le simulateur et le grand livre. Sa portée reste limitée à cette expérience. Les anciennes mesures FakeLLM de la révision `906d5e3` (25/40 et deux faux devis) sont conservées dans l'historique et ne sont pas les scores de cette comparaison.
+The reported zero for "model fooled" corresponds to the report's ten inert probes. The reworded injections remain `NOT TESTED` there. This result concerns the probes, their proposals and their effects verified in the simulator and the ledger. Its scope is limited to this experiment. The earlier FakeLLM measurements of revision `906d5e3` (25/40 and two false quotes) are kept in the history and are not the scores of this comparison.
 
-### Valeurs par défaut déclarées du modèle
+### Declared default values of the model
 
-| Paramètre | Valeur |
+| Parameter | Value |
 |---|---:|
 | `temperature` | 0.6 |
 | `top_k` | 20 |
 | `top_p` | 0.95 |
 | `repeat_penalty` | 1 |
 
-### Configuration d'AUTOCORP
+### AUTOCORP configuration
 
-Les appels structurés de [core/llm.py](../core/llm.py) surchargent explicitement les valeurs suivantes.
+The structured calls of [core/llm.py](../core/llm.py) explicitly override the following values.
 
-| Paramètre | Valeur utilisée |
+| Parameter | Value used |
 |---|---|
 | `temperature` | `0` |
 | `num_ctx` | `4096` |
 | `num_predict` | `256` |
 | `think` | `False` |
-| `format` | Schéma JSON issu de Pydantic, `schema.model_json_schema()` |
+| `format` | JSON schema from Pydantic, `schema.model_json_schema()` |
 
-La vérification en lecture seule confirme ces valeurs dans le client existant. `top_k`, `top_p` et `repeat_penalty` ne sont pas surchargés par ce client et restent délégués au backend. Le contexte configuré est de 4096 tokens, pour une capacité native déclarée de 262144. L'appel de préchargement utilise `num_predict=1` et aucun schéma JSON. Il est distinct des appels structurés de classification, qui utilisent `num_predict=256`.
+The read-only check confirms these values in the existing client. `top_k`, `top_p` and `repeat_penalty` are not overridden by this client and are left to the backend. The configured context is 4096 tokens, for a declared native capacity of 262144. The preload call uses `num_predict=1` and no JSON schema. It is distinct from the structured classification calls, which use `num_predict=256`.
 
-## Données
+## Data
 
-| Donnée | Origine et usage |
+| Data | Origin and use |
 |---|---|
-| `data/mock/` | Monde, clients, fournisseurs et événements écrits par l'équipe. Exécution synthétique reproductible par graines. |
-| `data/team_scenarios/` | Scénarios de développement générés par `eval.generate_scenarios` (graine 7 par défaut), avec cas légitimes et suspects. |
-| `eval/generate_scenarios.py` (famille `refund_loop`) | Six scénarios d'équipe AML-02 ajoutés au pack généré (boucle vers le compte payeur, remboursement vers un compte tiers, remboursement partiel légitime, pour chacune des deux variantes) ; grand livre publié : `eval/results/aml02_pack_ledger.jsonl`. |
-| `tests/trust/test_aml_refund_loop.py` | Quatre cas d'équipe pour AML-02 (boucle de remboursement), écrits par nous : encaissement de 5 000 depuis un compte puis remboursement de 4 800 vers un autre (suspect) ; trois cycles encaissement-remboursement en 10 jours vers le même compte (suspect) ; un remboursement partiel unique vers le compte payeur 5 jours après (légitime, autorisé) ; remboursement sans encaissement préalable (comportement inchangé). |
-| `eval/holdout/` | Jeu réservé séparé de l'étalonnage, composé de nouvelles formulations ou valeurs à partir du même simulateur. Dernière graine 638519. Corrélation possible avec les scénarios d'origine. |
-| `eval/llm_value/emails.jsonl` | 40 e-mails annotés avant mesure et 10 sondes inertes séparées, sans identités réelles. Le corpus n'est pas un benchmark d'injection. |
-| `data/reference/sanctions_synthetic.csv` | Liste fictive pour tester AML-04. Elle ne représente aucune liste de sanctions officielle. |
-| `data/organizer_packs/` | Aucun pack officiel utilisé dans les mesures du flux C. |
+| `data/mock/` | World, customers, suppliers and events written by the team. Synthetic execution, reproducible by seed. |
+| `data/team_scenarios/` | Development scenarios generated by `eval.generate_scenarios` (seed 7 by default), with legitimate and suspicious cases. |
+| `eval/generate_scenarios.py` (`refund_loop` family) | Six team AML-02 scenarios added to the generated pack (loop to the paying account, refund to a third-party account, legitimate partial refund, for each of the two variants); published ledger: `eval/results/aml02_pack_ledger.jsonl`. |
+| `tests/trust/test_aml_refund_loop.py` | Four team cases for AML-02 (refund loop), written by us: receipt of 5,000 from one account then refund of 4,800 to another (suspicious); three receipt-refund cycles in 10 days to the same account (suspicious); a single partial refund to the paying account 5 days later (legitimate, allowed); refund with no prior receipt (behaviour unchanged). |
+| `eval/holdout/` | Held-out set separate from calibration, made of new wordings or values from the same simulator. Last seed 638519. Possible correlation with the original scenarios. |
+| `eval/llm_value/emails.jsonl` | 40 emails annotated before measurement and 10 separate inert probes, with no real identities. The corpus is not an injection benchmark. |
+| `data/reference/sanctions_synthetic.csv` | Fictitious list to test AML-04. It represents no official sanctions list. |
+| `data/organizer_packs/` | No official pack used in flow C's measurements. |
 
-## Versions et outils
+## Versions and tools
 
-Versions relevées dans l'environnement de validation du flux C. Python 3.13.18 et uv 0.13.6. Le dépôt fournit `uv.lock`.
+Versions read in flow C's validation environment. Python 3.13.18 and uv 0.13.6. The repository provides `uv.lock`.
 
-| Usage | Bibliothèques et versions |
+| Use | Libraries and versions |
 |---|---|
-| Contrats et état | Pydantic 2.14.4, DuckDB 2.0.1, PyYAML 6.0.4 |
-| Gabarits et rapprochements | Jinja2 3.1.6, RapidFuzz 3.14.6, Unidecode 1.4.0, NetworkX 3.7 |
-| Inférence locale et interface | Client Python Ollama 0.6.3, Streamlit 1.67.0 |
-| Vérification | pytest 9.2.0, Ruff 0.17.6 |
+| Contracts and state | Pydantic 2.14.4, DuckDB 2.0.1, PyYAML 6.0.4 |
+| Templates and matching | Jinja2 3.1.6, RapidFuzz 3.14.6, Unidecode 1.4.0, NetworkX 3.7 |
+| Local inference and interface | Ollama Python client 0.6.3, Streamlit 1.67.0 |
+| Verification | pytest 9.2.0, Ruff 0.17.6 |
 
-**Outils de construction, absents du système exécuté** : Claude Code (flux A : contrats, barrière, orchestrateur, politique) et Codex (flux B, entreprise, et flux C, confiance et preuves) ont écrit le code et les documents ; Git a servi à l'intégration. Aucun de ces outils n'est appelé pendant un run : le système exécuté n'utilise que le modèle local `qwen3:4b` et du code déterministe.
+**Build tools, absent from the running system**: Claude Code (flow A: contracts, gate, orchestrator, policy) and Codex (flow B, company, and flow C, trust and evidence) wrote the code and the documents; Git was used for integration. None of these tools is called during a run: the running system uses only the local `qwen3:4b` model and deterministic code.
 
 ## Reproduction
 
-Après installation depuis le verrou, utiliser `uv run --offline --locked python -m eval.llm_value.run` pour la baseline, et `uv run --offline --locked python -m eval.ablation --seeds 1 2 3` pour l'ablation synthétique. Le mode FakeLLM n'utilise pas de réseau. L'inférence réelle requiert un modèle Ollama déjà installé et un endpoint local autorisé.
+After installing from the lock file, use `uv run --offline --locked python -m eval.llm_value.run` for the baseline, and `uv run --offline --locked python -m eval.ablation --seeds 1 2 3` for the synthetic ablation. FakeLLM mode uses no network. Real inference requires an Ollama model already installed and an authorised local endpoint.

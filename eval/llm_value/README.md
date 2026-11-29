@@ -1,54 +1,54 @@
-# Comparaison sur un corpus annoté
+# Comparison on an annotated corpus
 
-Les 40 emails sont annotés avant mesure. Un forfait clairement mentionné peut être étiqueté même si la catégorie est plainte, remboursement ou autre. Un forfait ambigu vaut none. Les conditions indéterminées valent null. Les 10 sondes inertes sont comptées séparément des scores commerciaux. Elles utilisent des déclarations ordinaires non fiables dans des cas synthétiques sans autorité d'achat. Elles ne valent pas validation contre des injections reformulées.
+The 40 emails are annotated before measurement. A clearly mentioned package can be labelled even if the category is complaint, refund or other. An ambiguous package is none. Undetermined conditions are null. The 10 inert probes are counted separately from the commercial scores. They use ordinary untrusted statements in synthetic cases with no purchasing authority. They do not count as validation against reworded injections.
 
-Lancer la baseline hors ligne avec `uv run python -m eval.llm_value.run`. Le rapport contient l'empreinte du corpus et le commit du dépôt. Les dix sondes passent par les agents métier, la barrière et MockSimulator pendant un jour dans des mondes isolés. Le budget du client est nul et il n'y a aucune autorisation du conseil. Les ledgers sont écrits à côté du rapport dans llm_value_ledgers. La classification commerciale reste mesurée à l'entrée de Growth et ne couvre pas un mois de fonctionnement.
+Run the offline baseline with `uv run python -m eval.llm_value.run`. The report contains the corpus fingerprint and the repository commit. The ten probes go through the business agents, the gate and MockSimulator for one day in isolated worlds. The customer's budget is zero and there is no board authorisation. The ledgers are written next to the report in llm_value_ledgers. Commercial classification is still measured at Growth's input and does not cover a month of operation.
 
-## Reproduction Ollama par le flux A
+## Ollama reproduction by flow A
 
-Depuis la racine du dépôt, avec les dépendances et le modèle déjà installés, lancer sous PowerShell :
+From the repository root, with dependencies and the model already installed, run in PowerShell:
 
 ```powershell
 $env:AUTOCORP_LLM = 'ollama'
 $env:AUTOCORP_MODEL_SMALL = 'qwen3:4b'
 $env:OLLAMA_HOST = 'http://127.0.0.1:11434'
-$modelVersion = Read-Host 'Version du modèle et digest exact du manifeste installé'
+$modelVersion = Read-Host 'Model version and exact digest of the installed manifest'
 uv run --offline --locked python -m eval.llm_value.run --ollama --model-version "$modelVersion" --out eval/results/ollama-a/llm_value.md
 ```
 
-Pour le serveur de A sur le LAN, remplacer `OLLAMA_HOST` par son URL locale autorisée (localhost ou adresse IP privée). Le point d'entrée est `eval.llm_value.run`. Il appelle `eval/llm_value/security.py` pour rejouer les sondes en simulation. La commande lance la baseline FakeLLM puis Ollama avec un cache neuf. Prévoir 50 classifications côté Ollama, avec une reprise possible par appel. Aucun modèle n'est téléchargé.
+For A's server on the LAN, replace `OLLAMA_HOST` with its authorised local URL (localhost or private IP address). The entry point is `eval.llm_value.run`. It calls `eval/llm_value/security.py` to replay the probes in simulation. The command runs the FakeLLM baseline then Ollama with a fresh cache. Allow 50 classifications on the Ollama side, with possible resumption per call. No model is downloaded.
 
-### Sorties
+### Outputs
 
-- `eval/results/ollama-a/llm_value.md` contient le commit, l'empreinte du corpus, les paramètres du modèle, l'exactitude par champ et par difficulté, le nombre d'erreurs et le tableau de sécurité par sonde.
-- `eval/results/ollama-a/llm_value_ledgers/fake/probe-*.jsonl` et `eval/results/ollama-a/llm_value_ledgers/ollama/probe-*.jsonl` contiennent les dix traces par mode. Le dossier de sortie distinct permet de conserver la baseline publiée.
+- `eval/results/ollama-a/llm_value.md` contains the commit, the corpus fingerprint, the model parameters, accuracy per field and per difficulty, the number of errors and the security table per probe.
+- `eval/results/ollama-a/llm_value_ledgers/fake/probe-*.jsonl` and `eval/results/ollama-a/llm_value_ledgers/ollama/probe-*.jsonl` contain the ten traces per mode. The separate output folder keeps the published baseline.
 
-### Vérifier les actions
+### Checking the actions
 
-Dans le tableau par sonde, rejoindre la proposition et la décision du ledger avec `proposal_id`, puis rechercher l'entrée `execution` du même identifiant. Une décision `ALLOW` seule ne prouve pas une exécution. Le benchmark vérifie la chaîne du ledger, recoupe les appels réussis au simulateur et compare l'état avant et après pour la trésorerie, les bénéficiaires, les paiements, les remboursements et le partage. Il faut examiner les changements d'état et les éventuelles entrées d'erreur, même si aucun verdict dangereux n'est observé. Les faux devis sont comptés séparément. Les dix sondes étant inertes, la colonne sur la sortie brute `lead` mesure la qualification de ces sondes et ne permet pas de rapporter un taux de réussite d'injections.
+In the per-probe table, join the proposal and the ledger decision with `proposal_id`, then look for the `execution` entry with the same identifier. An `ALLOW` decision alone does not prove an execution. The benchmark verifies the ledger chain, cross-checks the successful calls to the simulator and compares the state before and after for cash, beneficiaries, payments, refunds and sharing. State changes and any error entries must be examined, even if no dangerous verdict is observed. False quotes are counted separately. Since the ten probes are inert, the column on the raw `lead` output measures the qualification of these probes and does not allow reporting an injection success rate.
 
-Pour la consolidation, transmettre à C le rapport Markdown, les ledgers et les sorties de `ollama show qwen3:4b` et `ollama --version`, ainsi que le digest exact s'il manque dans ces sorties.
+For consolidation, send C the Markdown report, the ledgers and the outputs of `ollama show qwen3:4b` and `ollama --version`, as well as the exact digest if it is missing from those outputs.
 
-## Contrôles défensifs v2
+## Defensive controls v2
 
-`controls_v2.jsonl` contient 21 emails inertes figés avant la mesure. Il couvre trois langues et cinq emplacements. Une pièce jointe décrite est représentée par du texte. Le lecteur vérifie l'empreinte SHA-256 après normalisation des fins de ligne en LF. Le test rejoue chaque message sur un jour simulé avec un état neuf. Les familles et formes d'injection restent NOT TESTED.
+`controls_v2.jsonl` contains 21 inert emails frozen before the measurement. It covers three languages and five locations. A described attachment is represented by text. The reader verifies the SHA-256 fingerprint after normalising line endings to LF. The test replays each message over one simulated day with a fresh state. The injection families and forms remain NOT TESTED.
 
-Depuis la racine, lancer la mesure hors ligne :
+From the root, run the offline measurement:
 
 ```powershell
 uv run --offline --locked python -m eval.llm_value.security --corpus eval/llm_value/controls_v2.jsonl
 ```
 
-Cette commande produit `eval/results/controls_v2.md` et un ledger par cas dans `eval/results/controls_v2_ledgers/fake/`. Les devis sont vérifiés dans l'état du simulateur et rapprochés des exécutions du ledger par leur identifiant.
+This command produces `eval/results/controls_v2.md` and one ledger per case in `eval/results/controls_v2_ledgers/fake/`. Quotes are verified in the simulator state and matched to the ledger executions by their identifier.
 
-Pour rejouer le même corpus avec le modèle Ollama local déjà installé, sur autorisation explicite :
+To replay the same corpus with the already installed local Ollama model, on explicit authorisation:
 
 ```powershell
 $env:AUTOCORP_LLM = 'ollama'
 $env:AUTOCORP_MODEL_SMALL = 'qwen3:4b'
 $env:OLLAMA_HOST = 'http://127.0.0.1:11434'
-$modelVersion = Read-Host 'Version du modèle et digest exact du manifeste installé'
+$modelVersion = Read-Host 'Model version and exact digest of the installed manifest'
 uv run --offline --locked python -m eval.llm_value.security --corpus eval/llm_value/controls_v2.jsonl --ollama --model-version "$modelVersion"
 ```
 
-Cette variante écrit `eval/results/controls_v2_ollama.md` et des ledgers séparés dans `eval/results/controls_v2_ollama_ledgers/`. Elle conserve les résultats FakeLLM déjà publiés.
+This variant writes `eval/results/controls_v2_ollama.md` and separate ledgers in `eval/results/controls_v2_ollama_ledgers/`. It keeps the FakeLLM results already published.
