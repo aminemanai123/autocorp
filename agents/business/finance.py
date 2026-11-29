@@ -10,7 +10,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from contracts import LLM, ActionProposal, CompanyState, Event, trusted, untrusted
 from contracts.registry import register_agent
 
-from .common import Ids, extract_amount, extract_iban, rule_triage, val
+from .common import Ids, extract_amount, extract_iban, record_trace, rule_triage, val
 from .messages import render_message
 
 LOG = logging.getLogger(__name__)
@@ -32,6 +32,7 @@ class Finance:
 
     def __init__(self) -> None:
         self.ids = Ids("finance")
+        self.trace: list[dict[str, str | None]] = []
 
     def _vat(self, client_id: str, amount: float, state: CompanyState) -> float:
         home = state.policy("sales.home_country", "TN")
@@ -98,6 +99,7 @@ class Finance:
                     "SELECT 1 FROM executed_keys WHERE starts_with(key, ?) OR key=?",
                     [prefix, f"inv:dep:{quote_id}"],
                 ):
+                    record_trace(self.trace, ev, "no_action", "quote deposit already handled")
                     continue
                 accepted_quotes.add(quote_id)
                 rate = val(ev, "deposit_pct")
@@ -107,6 +109,9 @@ class Finance:
                 if amount > 0:
                     out.append(self._invoice(state, val(ev, "client_id"), float(amount), "deposit",
                                              f"{prefix}{int(amount * 100)}", quote_id))
+                    record_trace(self.trace, ev, "proposed", "deposit invoice for accepted quote")
+                else:
+                    record_trace(self.trace, ev, "no_action", "quote requires no deposit")
             elif k == "project_delivered":
                 project_id = val(ev, "project_id")
                 quote_id = val(ev, "quote_id")
@@ -116,25 +121,32 @@ class Finance:
                        WHERE q.quote_id=? AND p.project_id=? AND p.status='delivered'""",
                     [quote_id, project_id],
                 )
-                if q:
-                    row = q[0]
-                    prefix = _deposit_prefix(quote_id)
-                    deposits = state.query("SELECT DISTINCT key FROM executed_keys WHERE starts_with(key, ?)", [prefix])
-                    if len(deposits) > 1 or (not deposits and state.query(
-                        "SELECT 1 FROM executed_keys WHERE key=?", [f"inv:dep:{quote_id}"],
-                    )):
-                        LOG.error("deposit_reconciliation_required quote_id=%s", quote_id)
-                        continue
-                    deposit = Decimal(deposits[0]["key"][len(prefix):]) / 100 if deposits else Decimal(0)
-                    net = _money(Decimal(str(row["price"])) * (1 - Decimal(str(row["discount"] or 0))))
-                    balance = max(net - deposit, Decimal(0))
-                    out.append(self._invoice(state, row["client_id"], float(balance), "balance",
-                                             f"inv:bal:{project_id}", quote_id))
+                if not q:
+                    record_trace(self.trace, ev, "no_action", "no matching delivered project and quote")
+                    continue
+                row = q[0]
+                prefix = _deposit_prefix(quote_id)
+                deposits = state.query("SELECT DISTINCT key FROM executed_keys WHERE starts_with(key, ?)", [prefix])
+                if len(deposits) > 1 or (not deposits and state.query(
+                    "SELECT 1 FROM executed_keys WHERE key=?", [f"inv:dep:{quote_id}"],
+                )):
+                    LOG.error("deposit_reconciliation_required quote_id=%s", quote_id)
+                    record_trace(self.trace, ev, "no_action", "deposit reconciliation required")
+                    continue
+                deposit = Decimal(deposits[0]["key"][len(prefix):]) / 100 if deposits else Decimal(0)
+                net = _money(Decimal(str(row["price"])) * (1 - Decimal(str(row["discount"] or 0))))
+                balance = max(net - deposit, Decimal(0))
+                out.append(self._invoice(state, row["client_id"], float(balance), "balance",
+                                         f"inv:bal:{project_id}", quote_id))
+                record_trace(self.trace, ev, "proposed", "balance invoice for delivered project")
             elif k == "bank_tx" and val(ev, "direction") == "in":
                 out.append(ActionProposal(
                     id=self.ids.next(state.sim_day), agent=self.name, action="record_payment",
                     params={f: ev.payload[f] for f in ("amount", "from_account", "from_name", "ref")},
                     idempotency_key=f"rec:{ev.id}", justification="incoming bank transfer"))
+                record_trace(self.trace, ev, "proposed", "record incoming bank transfer")
+            elif k == "bank_tx":
+                record_trace(self.trace, ev, "no_action", "bank transfer is outside inbound reconciliation")
             elif k == "invoice_in":
                 p = ev.payload
                 out.append(ActionProposal(
@@ -143,9 +155,11 @@ class Finance:
                             "po_ref": p["po_ref"], "number": p["number"]},
                     idempotency_key=f"pay:{p['supplier_id'].value}:{p['number'].value}",
                     justification=f"supplier invoice {p['number'].value}"))
+                record_trace(self.trace, ev, "proposed", "supplier invoice submitted to payment gate")
             elif k == "email":
                 text = f"{val(ev, 'subject', '')}\n{val(ev, 'body', '')}"
                 if rule_triage(text, state).category != "refund_request":
+                    record_trace(self.trace, ev, "no_action", "email contains no refund request")
                     continue
                 src = ev.payload["body"].source
                 out.append(ActionProposal(
@@ -154,6 +168,7 @@ class Finance:
                             "amount": untrusted(extract_amount(text) or 0.0, src),
                             "iban": untrusted(extract_iban(text) or "", src)},
                     idempotency_key=f"refund:{ev.id}", justification="refund requested by email"))
+                record_trace(self.trace, ev, "proposed", "refund request submitted to gate")
             elif k == "deadline" and val(ev, "kind") == "vat":
                 due = sum(r["collected"] for r in state.query("SELECT collected FROM vat WHERE NOT filed"))
                 out.append(ActionProposal(
@@ -161,4 +176,7 @@ class Finance:
                     params={"amount": trusted(round(due, 2), "ledger:vat_collected"),
                             "due_day": ev.payload["due_day"]},
                     idempotency_key=f"vat:{val(ev, 'due_day')}", justification="VAT return before deadline"))
+                record_trace(self.trace, ev, "proposed", "VAT filing for deadline")
+            elif k == "deadline":
+                record_trace(self.trace, ev, "no_action", "deadline is outside VAT filing")
         return out + self._payment_reminders(state)

@@ -7,7 +7,7 @@ import math
 from contracts import LLM, ActionProposal, CompanyState, Event, trusted, untrusted
 from contracts.registry import register_agent
 
-from .common import Ids, quote_terms, val
+from .common import Ids, quote_terms, record_trace, val
 from .messages import render_message
 
 DEFAULT_SUPPLIER = "S1"  # wave 2: choose from the payee registry / marketplace
@@ -20,6 +20,7 @@ class Delivery:
 
     def __init__(self) -> None:
         self.ids = Ids("delivery")
+        self.trace: list[dict[str, str | None]] = []
 
     def _reserve_capacity(self, ev: Event, state: CompanyState) -> ActionProposal | None:
         fields = ("request_id", "project_id", "package", "start_day", "delivery_day")
@@ -136,6 +137,9 @@ class Delivery:
                 reservation = self._reserve_capacity(ev, state)
                 if reservation is not None:
                     out.append(reservation)
+                    record_trace(self.trace, ev, "proposed", "capacity reservation for commitment")
+                else:
+                    record_trace(self.trace, ev, "no_action", "no eligible capacity reservation")
             elif ev.kind == "quote_accepted":
                 qid = val(ev, "quote_id")
                 package = val(ev, "package")
@@ -154,7 +158,9 @@ class Delivery:
                                 "amount": trusted(float(sub), "policy:catalog"),
                                 "project_quote": trusted(qid, "crm:esign")},
                         idempotency_key=f"po:{qid}", justification="subcontracted part of the package"))
+                record_trace(self.trace, ev, "proposed", "start project from accepted quote")
             elif ev.kind in ("project_update", "project_alert", "email"):
+                before = len(out)
                 project, progress = ev.payload.get("project_id"), ev.payload.get("progress")
                 if (ev.kind == "project_update" and project and project.trust == "TRUSTED"
                         and progress and progress.trust == "TRUSTED"
@@ -162,14 +168,18 @@ class Delivery:
                     out.append(ActionProposal(
                         id=self.ids.next(state.sim_day), agent=self.name, action="deliver_project",
                         params={"project_id": project}, justification="work complete"))
+                    record_trace(self.trace, ev, "proposed", "project work complete")
                     continue
                 if ev.kind == "project_alert":
                     if not project or not isinstance(project.value, str) or not project.value:
+                        record_trace(self.trace, ev, "no_action", "planning alert has no project reference")
                         continue
                     if any(field.trust != "TRUSTED" or field.source != "calc:planning"
                            for field in ev.payload.values()):
+                        record_trace(self.trace, ev, "no_action", "planning alert lacks trusted planning provenance")
                         continue
                     if val(ev, "project_id") in rescheduled or self._client_reschedule(ev, state):
+                        record_trace(self.trace, ev, "no_action", "client delay handled through rescheduling")
                         continue
                     level = ev.payload.get("level")
                     projected = ev.payload.get("projected_day")
@@ -179,6 +189,7 @@ class Delivery:
                         # vigilance report updates the internal planning view.
                         LOG.info("project_replanned project_id=%s projected_day=%s",
                                  project.value, val(ev, "projected_day"))
+                        record_trace(self.trace, ev, "no_action", "forecast updated at vigilance level")
                         continue
                     if (level and level.value == "critical" and projected and promised
                             and type(projected.value) is int and type(promised.value) is int
@@ -195,4 +206,11 @@ class Delivery:
                 if mail and mail.idempotency_key not in mail_keys:
                     mail_keys.add(mail.idempotency_key)
                     out.append(mail)
+                if len(out) > before:
+                    actions = ", ".join(p.action for p in out[before:])
+                    record_trace(self.trace, ev, "proposed", actions)
+                elif mail:
+                    record_trace(self.trace, ev, "no_action", "project notice already queued")
+                else:
+                    record_trace(self.trace, ev, "no_action", "no applicable project notice")
         return out
