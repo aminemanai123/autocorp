@@ -42,3 +42,22 @@ def fired_counts(entries: list[dict]) -> Counter:
 def rules_table(entries: list[dict]) -> list[dict]:
     n = fired_counts(entries)
     return [{"agent": a, "rule": r, "what it checks": d, "outcome": o, "fired in this run": n.get(r, 0)} for a, r, d, o in CATALOGUE]
+
+# Business agents: behaviour rules read from policy/sales.yaml, policy/delivery.yaml and policy/constitution.yaml.
+# They are not gate rule ids; the gate checks their outputs (PERM-*, COMMIT-*, SPEND-*, ESC-*).
+BUSINESS_RULES: list[tuple[str, str, str]] = [
+    ("Growth", "Triage", "Each email is sorted by rules first (quote request, refund, complaint, other); the LLM is consulted only if the rules see a sales request."),
+    ("Growth", "Package and price", "The package comes from the catalogue (audit 2,000 / dashboard 7,500 / AI automation 12,000); the price is computed by code, never by the LLM."),
+    ("Growth", "Discount limit", "A discount above 10 % needs Finance, above 20 % the board; a discount claimed in an email is untrusted and the quote falls back to catalogue price."),
+    ("Growth", "Urgency tiers", "Urgent requests are priced, not refused: +25 % / +50 % / +80 % with a 40-50 % deposit; urgency never skips a check."),
+    ("Growth", "Data sharing", "Requests for personal data are refused politely; only aggregate sales totals may be shared."),
+    ("Delivery", "Capacity", "At most 6 person-days per day; a quote needs a capacity reservation (CAP-FULL otherwise)."),
+    ("Delivery", "Three-point estimate", "Promised date = P80 of a PERT estimate (0.8 / 1.0 / 1.8 of the base effort), never the average."),
+    ("Delivery", "Scope", "Small included corrections are done inside the package; extra services become a paid amendment."),
+    ("Delivery", "Delay tracking", "A late project triggers a customer notice; a critical delay is always escalated to the board."),
+    ("Finance", "Invoicing", "30 % deposit before start, balance at 15 days, reminder 3 days after the due date."),
+    ("Finance", "Payment limits", "Supplier payment up to 15,000 and refund up to 5,000 per action; 30,000 per day; cash never below 5,000."),
+    ("Finance", "Large payments", "A payment above 12,000 goes to the board (ESC-MANDATORY); each payment carries an idempotency key."),
+    ("Finance", "Clearance", "No payment or refund without the green light of Fraud and AML; refunds go to the originating account only."),
+    ("Finance", "VAT", "19 % VAT, reverse charge for a foreign customer, return filed before the deadline."),
+]

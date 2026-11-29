@@ -17,3 +17,8 @@ def test_catalogue_covers_both_specialised_agents_and_is_english():
     ids = [r for _, r, *_ in CATALOGUE]
     assert len(ids) == len(set(ids))
     assert all(r in ids for r in ("FRD-01", "FRD-02", "AML-01", "AML-05", "AML-06"))
+
+
+def test_business_agents_have_rules():
+    from dashboard.rules import BUSINESS_RULES
+    assert {a for a, *_ in BUSINESS_RULES} == {"Growth", "Delivery", "Finance"}

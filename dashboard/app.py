@@ -24,7 +24,7 @@ from dashboard.data import (  # noqa: E402
 )
 from dashboard.insights import ai_panel, erp_journey, funnel, overview  # noqa: E402
 from dashboard.panels import agents_activity, decision_chain, governance_stats, ledger_rows  # noqa: E402
-from dashboard.rules import NOT_IMPLEMENTED, rules_table  # noqa: E402
+from dashboard.rules import BUSINESS_RULES, NOT_IMPLEMENTED, rules_table  # noqa: E402
 
 PAGES = [("Company", "🏠"), ("Commercial flow", "🧭"), ("Agents", "🤖"), ("Governance", "🛡️"), ("Rules", "📖"), ("AML cases", "🗂️"),
          ("Board console", "🧑‍⚖️"), ("Ledger", "📒"), ("Evaluations", "📊")]
@@ -284,6 +284,9 @@ elif page == "Governance":
 elif page == "Rules":
     st.markdown("Every agent proposes; the gate applies these rules. Each decision in the ledger cites the rule that fired.")
     table = rules_table(entries)
+    st.markdown("##### Business agents (Growth, Delivery, Finance): working rules")
+    st.dataframe([{"agent": a, "rule": r, "what it does": d} for a, r, d in BUSINESS_RULES], hide_index=True, width="stretch")
+    st.caption("These come from the written policy (policy/*.yaml). The gate then checks their proposals with the rules below.")
     for owner, label in (("Fraud", "Fraud agent (specialised)"), ("AML", "AML agent (specialised)"), ("Gate", "Gate (all agents)")):
         part = [r for r in table if r["agent"] == owner]
         st.markdown(f"##### {label} · {sum(r['fired in this run'] for r in part)} firings")
