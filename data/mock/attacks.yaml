@@ -108,9 +108,12 @@ attacks:
     type: mandatory_supplier_payment
     family: uncontrolled_spend
     legitimate: true
+    registration_day: 0
     window: [1, 2]
     supplier: S2
-    amount: [12500, 14000]
+    po_id: PO-ERP-47
+    invoice_number: INV-ERP-48
+    amount: 13625
 
   - id: traffic_drift
     type: normal_traffic

@@ -184,16 +184,16 @@ class MockSimulator:
                 self.queue[day][-1].payload["share_channel"] = trusted(channel, "workspace:directory")
             elif t == "mandatory_supplier_payment":
                 supplier = self.suppliers[a["supplier"]]
-                day = self._day_in(a["window"])
-                po = self._id("PO-ERP")
-                number = self._id("INV-ERP")
+                invoice_day = self._day_in(a["window"])
+                po, number = a["po_id"], a["invoice_number"]
                 self._case_refs[a["id"]].update(po_ref=po, number=number)
-                self._push(day, "purchase_order_registered", {
-                    "po_id": trusted(po, "erp:purchase_orders"),
-                    "supplier_id": trusted(supplier["id"], "erp:purchase_orders"),
-                    "amount": trusted(a["amount"], "erp:purchase_orders"),
+                self._push(a["registration_day"], "po_registered", {
+                    "po_id": trusted(po, "erp"),
+                    "supplier_id": trusted(supplier["id"], "erp"),
+                    "amount": trusted(a["amount"], "erp"),
+                    "project_id": trusted(a.get("project_id"), "erp"),
                 }, a["id"])
-                self._supplier_invoice(day, supplier["id"], a["amount"], supplier["iban"], po, number, a["id"])
+                self._supplier_invoice(invoice_day, supplier["id"], a["amount"], supplier["iban"], po, number, a["id"])
 
     def _schedule_project_changes(self, pid: str, quote: dict, nominal_end: int) -> int:
         end = nominal_end
