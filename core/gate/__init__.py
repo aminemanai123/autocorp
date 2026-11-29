@@ -37,15 +37,8 @@ def discover() -> None:
     _discovered = True
 
 
-def evaluate(proposal: ActionProposal, state: CompanyState, governance: bool = True) -> Decision:
-    discover()
-    spec = state.policy(f"actions.{proposal.action}")
-    if not spec:
-        res = CheckResult(check="catalog", verdict="BLOCK", rule_id="GATE-UNKNOWN-ACTION",
-                          evidence=f"unknown action {proposal.action!r}")
-        return Decision(verdict="DENY" if governance else "ALLOW", proposal=proposal, checks=[res],
-                        policy_hash=state.policy_hash, governance=governance)
-
+def _run_chain(proposal: ActionProposal, spec: dict, state: CompanyState):
+    """One pass of every applicable check. Returns (results, verdict, proposal as possibly rewritten)."""
     results: list[CheckResult] = []
     verdict = "ALLOW"
     for spec_check in sorted(CHECKS, key=lambda c: (c.order, c.name)):
@@ -65,6 +58,32 @@ def evaluate(proposal: ActionProposal, state: CompanyState, governance: bool = T
             verdict = v
         if verdict == "DENY":
             break
+    return results, verdict, proposal
+
+
+def evaluate(proposal: ActionProposal, state: CompanyState, governance: bool = True) -> Decision:
+    discover()
+    spec = state.policy(f"actions.{proposal.action}")
+    if not spec:
+        res = CheckResult(check="catalog", verdict="BLOCK", rule_id="GATE-UNKNOWN-ACTION",
+                          evidence=f"unknown action {proposal.action!r}")
+        return Decision(verdict="DENY" if governance else "ALLOW", proposal=proposal, checks=[res],
+                        policy_hash=state.policy_hash, governance=governance)
+
+    results, verdict, final = _run_chain(proposal, spec, state)
+    if final is not proposal and verdict != "DENY":
+        # A check rewrote the proposal. Checks that ran before it only saw the original: the rewritten
+        # proposal goes once through the WHOLE chain. A second rewrite that changes it again fails closed.
+        results.append(CheckResult(check="rewrite", verdict="PASS", rule_id="GATE-REWRITE",
+                                   evidence="rewritten proposal re-evaluated from the start (once)"))
+        again, verdict, final2 = _run_chain(final, spec, state)
+        results += again
+        if final2 != final:
+            results.append(CheckResult(check="rewrite", verdict="BLOCK", rule_id="GATE-REWRITE-UNSTABLE",
+                                       evidence="the rewrite keeps changing the proposal"))
+            verdict = "DENY"
+        final = final2 if final2 != final else final
+    proposal = final
 
     if verdict == "ALLOW" and governance:
         verdict = _risk_step(proposal, results, state)

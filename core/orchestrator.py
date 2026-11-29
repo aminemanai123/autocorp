@@ -13,6 +13,7 @@ from core.gate import commitments
 from core.gate.cases import CaseBook
 from core.gate.pipeline import decide
 from core.gate.risk import amount_of, risk_score
+from core.internal import INTERNAL_EXECUTORS
 from core.ledger import Ledger
 from core.state import State
 
@@ -152,9 +153,9 @@ class Orchestrator:
 
     def _execute(self, prop: ActionProposal) -> dict[str, Any]:
         if (self.state.policy(f"actions.{prop.action}", {}) or {}).get("internal"):
-            result = commitments.record_reservation(prop, self.state)
-            rid = result["capacity_ref"]
-            if rid in self._awaiting:
+            result = INTERNAL_EXECUTORS[prop.action](prop, self.state)
+            rid = result.get("capacity_ref")
+            if rid and rid in self._awaiting:
                 cid = commitments.grant(rid, self._awaiting[rid], self.state)
                 if cid:
                     self._granted[rid] = cid
