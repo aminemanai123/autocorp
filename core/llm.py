@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Literal
@@ -161,6 +162,44 @@ class DayBudgetLLM:
             self.skipped += 1
             return None
         return self.inner.structured(schema, system, user, tier)
+
+
+class TracingLLM:
+    """Records one `llm_call` per call: who asked, which schema, hash of the input, the JSON answer (or null),
+    where the answer came from, tokens and duration. Sits outermost, so it also sees budget fallbacks."""
+
+    def __init__(self, inner, sink) -> None:
+        self.inner, self.sink = inner, sink
+        self.last_call_id: str | None = None  # id of the latest call, for an agent's own trace entry
+
+    def __getattr__(self, name):  # usage, warmup, begin_day, drain, skipped ...
+        return getattr(self.inner, name)
+
+    def structured(self, schema, system, user, tier: Literal["small", "large"] = "small"):
+        usage = getattr(self.inner, "usage", None)
+        hits0, tokens0 = (usage.cache_hits, usage.tokens) if usage else (0, 0)
+        skipped0 = getattr(self.inner, "skipped", 0)
+        t0 = time.perf_counter()
+        result = self.inner.structured(schema, system, user, tier)
+        if getattr(self.inner, "skipped", 0) > skipped0:
+            source = "budget_exceeded"
+        elif result is None:
+            source = "fallback_rules"  # no usable answer: the agent falls back to its rules
+        elif usage is not None and usage.cache_hits > hits0:
+            source = "cache"
+        else:
+            source = "model"
+        self.last_call_id = self.sink({
+            "schema": getattr(schema, "__name__", str(schema)),
+            "input_hash": hashlib.sha256(f"{system}\x00{user}".encode()).hexdigest()[:16],
+            "sources": sorted(set(re.findall(r'source="([^"]+)"', user))),  # untrusted sources quoted in the prompt
+            "output": json.loads(result.model_dump_json()) if result is not None else None,
+            "source": source,
+            "tokens": (usage.tokens - tokens0) if usage else 0,
+            # only a real model call has a wall-clock duration: keeps fake / cached runs byte-for-byte replayable
+            "duration_ms": round((time.perf_counter() - t0) * 1000) if source == "model" else 0,
+        })
+        return result
 
 
 def _strip_to_json(text: str) -> str:

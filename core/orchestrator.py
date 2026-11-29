@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from contracts import ActionProposal, CheckResult, Decision
+from contracts import ActionProposal, CheckResult, Decision, Event
 from contracts.registry import AGENTS
 from core import gate, planning
 from core.gate import commitments
@@ -15,6 +15,7 @@ from core.gate.pipeline import decide
 from core.gate.risk import amount_of, risk_score
 from core.internal import INTERNAL_EXECUTORS
 from core.ledger import Ledger
+from core.llm import TracingLLM
 from core.state import EventRejected, State
 
 AGENT_ORDER = ["growth", "delivery", "finance"]
@@ -24,7 +25,12 @@ class Orchestrator:
     def __init__(self, sim, state: State, ledger: Ledger, llm, governance: bool = True,
                  board_file: Path | None = None, pace_s: float = 0.0):
         gate.discover()
-        self.sim, self.state, self.ledger, self.llm = sim, state, ledger, llm
+        self.sim, self.state, self.ledger = sim, state, ledger
+        self.llm = TracingLLM(llm, self._record_llm_call) if llm is not None else None
+        self._calls: list[dict] = []  # llm_call records of the agent currently running
+        self._call_ids: dict[str, list[str]] = {}  # proposal id -> llm_call ids behind it
+        self._call_seq = 0
+        self._agent_now: str | None = None
         self.governance = governance
         self.board_file = board_file
         self.pace_s = pace_s  # seconds per simulated day (gives the human board time to answer in a demo)
@@ -75,7 +81,7 @@ class Orchestrator:
                 self.ledger.append("planning_error", day, {"error": repr(exc)})
             for name, agent in self.agents.items():
                 try:
-                    proposals = agent.handle(events, self.state, self.llm)
+                    proposals = self._run_agent(name, agent, events)
                     self._journal_llm_switches(day)
                 except Exception as exc:  # an agent crash must not stop the company
                     self.ledger.append("agent_error", day, {"error": repr(exc)}, agent=name)
@@ -99,6 +105,42 @@ class Orchestrator:
                 time.sleep(self.pace_s)
 
     # ------------------------------------------------------------------------------
+    def _record_llm_call(self, rec: dict) -> str:
+        self._call_seq += 1
+        rec = {"id": f"llm-{self._call_seq}", "agent": self._agent_now, **rec}
+        self._calls.append(rec)
+        self.ledger.append("llm_call", self.state.sim_day, {k: v for k, v in rec.items() if k != "sources"},
+                           agent=self._agent_now)
+        return rec["id"]
+
+    def _run_agent(self, name: str, agent, events: list[Event]) -> list[ActionProposal]:
+        """agent.handle() + its traces: llm_call entries, `agent_trace` entries for non-decisions
+        (optional list attribute `trace`, emptied here), and the llm_call_ids behind each proposal."""
+        self._agent_now, self._calls = name, []
+        try:
+            proposals = agent.handle(events, self.state, self.llm)
+        finally:
+            self._flush_trace(name, agent)
+            self._agent_now = None
+        for p in proposals:
+            ids = self._calls_behind(p)
+            if ids:
+                self._call_ids[p.id] = ids
+        return proposals
+
+    def _flush_trace(self, name: str, agent) -> None:
+        trace = getattr(agent, "trace", None)
+        if isinstance(trace, list) and trace:
+            for row in trace:
+                if isinstance(row, dict):
+                    self.ledger.append("agent_trace", self.state.sim_day, dict(row), agent=name)
+            trace.clear()
+
+    def _calls_behind(self, p: ActionProposal) -> list[str]:
+        """llm_call ids whose prompt quoted one of the untrusted sources this proposal carries."""
+        srcs = {t.source for t in p.params.values()} | {s for t in p.params.values() for s in t.derived_from}
+        return [c["id"] for c in self._calls if srcs & set(c["sources"])]
+
     def _journal_llm_switches(self, day: int) -> None:
         for sw in (self.llm.drain() if hasattr(self.llm, "drain") else []):
             self.ledger.append("llm_budget_switch", day, sw)
@@ -132,7 +174,7 @@ class Orchestrator:
         self.ledger.append("event", self.state.sim_day, {"id": ev.id, "kind": ev.kind, "payload": {
             k: v.model_dump() for k, v in ev.payload.items()}})
         try:
-            reservations = delivery.handle([ev], self.state, self.llm)
+            reservations = self._run_agent("delivery", delivery, [ev])
         except Exception as exc:  # no capacity answer: the quote is denied below for lack of commitment
             self.ledger.append("agent_error", self.state.sim_day, {"error": repr(exc)}, agent="delivery")
             reservations = []
@@ -192,7 +234,8 @@ class Orchestrator:
             risk = risk_score(d, self.state)
         except Exception as exc:
             risk = {"score": None, "error": repr(exc)}
-        self.ledger.append("decision", self.state.sim_day, _decision_payload(d, risk), agent=p.agent)
+        self.ledger.append("decision", self.state.sim_day,
+                           _decision_payload(d, risk, self._call_ids.get(p.id, [])), agent=p.agent)
         if hasattr(self.sim, "observe"):
             self.sim.observe(d)
 
@@ -225,6 +268,8 @@ class Orchestrator:
             agent = self.agents.get(p.agent)
             if agent is not None and hasattr(agent, "on_denied"):
                 for p_new in agent.on_denied(d, self.state) or []:
+                    if p.id in self._call_ids:
+                        self._call_ids[p_new.id] = self._call_ids[p.id]
                     self.process(p_new, retry=False)
         return d
 
@@ -339,12 +384,12 @@ def _amount(p: ActionProposal, state: State) -> float:
     return amount_of(p, state.policy(f"actions.{p.action}", {}) or {})
 
 
-def _decision_payload(d: Decision, risk: dict[str, Any]) -> dict[str, Any]:
+def _decision_payload(d: Decision, risk: dict[str, Any], llm_call_ids: list[str]) -> dict[str, Any]:
     p = d.proposal
     return {
         "proposal_id": p.id, "action": p.action, "verdict": d.verdict, "governance": d.governance,
         "params": {k: v.model_dump() for k, v in p.params.items()}, "refs": p.refs,
         "justification": p.justification,
         "checks": [c.model_dump(exclude={"rewrite"}) for c in d.checks], "policy_hash": d.policy_hash,
-        "risk": risk,
+        "risk": risk, "llm_call_ids": llm_call_ids,
     }
