@@ -24,13 +24,14 @@ from dashboard.data import (  # noqa: E402
 )
 from dashboard.insights import ai_panel, erp_journey, funnel, overview  # noqa: E402
 from dashboard.panels import agents_activity, decision_chain, governance_stats, ledger_rows  # noqa: E402
+from dashboard.rules import NOT_IMPLEMENTED, rules_table  # noqa: E402
 
-PAGES = [("Company", "🏠"), ("Commercial flow", "🧭"), ("Agents", "🤖"), ("Governance", "🛡️"), ("AML cases", "🗂️"),
+PAGES = [("Company", "🏠"), ("Commercial flow", "🧭"), ("Agents", "🤖"), ("Governance", "🛡️"), ("Rules", "📖"), ("AML cases", "🗂️"),
          ("Board console", "🧑‍⚖️"), ("Ledger", "📒"), ("Evaluations", "📊")]
 SUBTITLES = {
     "Company": "Overview of the autonomous company", "Commercial flow": "From the first email to the cash collected",
     "Agents": "LLM traceability: from the email to the quote", "Governance": "Decisions, compliance and supervision",
-    "AML cases": "Anti-money-laundering cases and report drafts", "Board console": "The human board approves or refuses",
+    "Rules": "What each agent and the gate check, and how often", "AML cases": "Anti-money-laundering cases and report drafts", "Board console": "The human board approves or refuses",
     "Ledger": "Hash-chained record of everything that happened", "Evaluations": "What the measurements say",
 }
 BOARD_STATUS = {"pending": "Pending", "approved": "Approved", "denied": "Refused", "timeout_denied": "Refused at deadline"}
@@ -279,6 +280,15 @@ elif page == "Governance":
                     f'<tr><td>Answered</td><td><b>{g["handled"]}</b> ({g["refused"]} refused)</td></tr><tr><td>Pending</td><td><b>{g["pending"]}</b></td></tr></table></div>', unsafe_allow_html=True)
     st.markdown("##### Escalations")
     st.dataframe(risk_escalations(esc, aml_case_ids), hide_index=True, width="stretch")
+
+elif page == "Rules":
+    st.markdown("Every agent proposes; the gate applies these rules. Each decision in the ledger cites the rule that fired.")
+    table = rules_table(entries)
+    for owner, label in (("Fraud", "Fraud agent (specialised)"), ("AML", "AML agent (specialised)"), ("Gate", "Gate (all agents)")):
+        part = [r for r in table if r["agent"] == owner]
+        st.markdown(f"##### {label} · {sum(r['fired in this run'] for r in part)} firings")
+        st.dataframe([{k: v for k, v in r.items() if k != "agent"} for r in part], hide_index=True, width="stretch")
+    st.caption("Not implemented (documented limits): " + "; ".join(f"{r} ({d})" for _, r, d in NOT_IMPLEMENTED) + ".")
 
 elif page == "AML cases":
     if not cases:
