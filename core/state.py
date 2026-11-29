@@ -40,6 +40,8 @@ CREATE TABLE escalations(id VARCHAR, day INTEGER, proposal_id VARCHAR, action VA
 CREATE TABLE executed_keys(key VARCHAR);
 CREATE TABLE spend(day INTEGER, agent VARCHAR, amount DOUBLE);
 CREATE TABLE vat(day INTEGER, collected DOUBLE, filed BOOLEAN);
+CREATE TABLE commitments(id VARCHAR, client_id VARCHAR, capacity_ref VARCHAR, est_cost DOUBLE, date_p80 INTEGER,
+                         day INTEGER, expires_day INTEGER, status VARCHAR);
 """
 
 
@@ -148,6 +150,15 @@ class State:
             amount = float(p.get(spec.get("amount_field", "amount"), 0.0))
             self.cash -= amount
             self._ins("spend", day=day, agent=agent, amount=amount)
+
+    def add_commitment(self, client_id: str, est_cost: float, date_p80: int, expires_day: int) -> str:
+        cid = f"cmt-{self.scalar('SELECT count(*) FROM commitments') + 1}"
+        self._ins("commitments", id=cid, client_id=client_id, capacity_ref=f"cap:{cid}", est_cost=est_cost,
+                  date_p80=date_p80, day=self.sim_day, expires_day=expires_day, status="open")
+        return cid
+
+    def mark_commitment_used(self, cid: str) -> None:
+        self.db.execute("UPDATE commitments SET status='used' WHERE id=?", [cid])
 
     def record_escalation(self, esc_id: str, proposal_id: str, action: str) -> None:
         self._ins("escalations", id=esc_id, day=self.sim_day, proposal_id=proposal_id, action=action, status="pending")

@@ -4,6 +4,9 @@ company:
   name: AutoCorp Data Studio
   min_margin: 0.35
 
+commitments:
+  ttl_days: 3               # a reservation of capacity is valid this many simulated days
+
 treasury:
   cash_floor: 5000          # below this, non-essential spending is blocked (circuit breaker)
 

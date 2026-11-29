@@ -6,8 +6,13 @@ actions:
     sensitive_fields: [client_id, price, discount_pct, delivery_day]
     amount_field: price
     reversible: true
-    requires_commitment: false   # wave 2: true, once the commitment registry exists
+    requires_commitment: false   # switch to true once Delivery proposes reserve_capacity before quotes
     counterparty_field: client_name
+  reserve_capacity:             # internal: recorded in the commitment registry, never sent to the simulator
+    allowed_agents: [delivery]
+    sensitive_fields: [client_id, date_p80, est_cost]
+    reversible: true
+    internal: true
   send_email:
     allowed_agents: [growth, finance, delivery]
     sensitive_fields: [recipient_id]

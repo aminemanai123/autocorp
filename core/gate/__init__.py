@@ -12,6 +12,7 @@ from contracts import ActionProposal, CheckResult, CompanyState, Decision
 from contracts.registry import CHECKS
 
 from . import checks as _core_checks  # noqa: F401  (registers core checks)
+from . import commitments as _commitments  # noqa: F401  (registers the commitment check, order 50)
 
 SEVERITY = {"ALLOW": 0, "VERIFY": 1, "ESCALATE": 2, "DENY": 3}
 CHECK_TO_VERDICT = {"PASS": "ALLOW", "REWRITE": "ALLOW", "VERIFY": "VERIFY", "ESCALATE": "ESCALATE", "BLOCK": "DENY"}

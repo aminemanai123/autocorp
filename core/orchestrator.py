@@ -9,6 +9,7 @@ from typing import Any
 from contracts import ActionProposal, Decision
 from contracts.registry import AGENTS
 from core import gate
+from core.gate import commitments
 from core.gate.cases import CaseBook
 from core.gate.pipeline import decide
 from core.gate.risk import amount_of, risk_score
@@ -81,7 +82,11 @@ class Orchestrator:
             self.sim.observe(d)
 
         if d.verdict == "ALLOW":
-            result = self.sim.execute(d.proposal)
+            if (self.state.policy(f"actions.{p.action}", {}) or {}).get("internal"):
+                result = commitments.create_from_proposal(d.proposal, self.state)
+            else:
+                result = self.sim.execute(d.proposal)
+            commitments.consume(d.proposal, self.state)
             self.state.apply_execution(d.proposal, result, p.agent)
             self.ledger.append("execution", self.state.sim_day,
                                {"proposal_id": p.id, "action": p.action, "result": result}, agent=p.agent)
