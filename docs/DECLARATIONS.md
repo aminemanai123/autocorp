@@ -19,6 +19,8 @@
 
 Ces métadonnées sont les relevés communiqués par A pour la machine des benchmarks et des simulations. L'identifiant abrégé désigne le modèle installé. L'empreinte complète ci-dessus est celle du fichier du modèle.
 
+Les mesures avec le modèle Ollama sur le corpus Growth figé sont documentées dans runs/wave3c-integrated-bench/ollama.md et eval/results/ollama-a/llm_value.md ; les résultats définitifs sont ci-dessous.
+
 ### Résultats définitifs du benchmark Growth
 
 Le benchmark communiqué par A est publié sur main au commit `c28c5f6`. Le [rapport source](../eval/results/ollama-a/llm_value.md) indique la révision évaluée `271fed3cc18cc61b3b8f83d16b8ab717c950cdf5` et l'empreinte du corpus `1684f57c77df7b9367bfa2f7911fcd5d9bf65e458afe7dbf0793dc3bad840d57`.
