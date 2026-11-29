@@ -18,6 +18,8 @@
 
 Les chiffres du tableau sont mesurés sur notre simulateur. Le fractionnement AML, les sanctions et le suivi du retard restent visibles dans le détail ci-dessous. Les tests ciblés des e-mails légitimes ne sont pas inclus dans le décompte de l'ablation.
 
+**En attente du simulateur de B.** Les nouvelles variantes de périmètre, de partage et de suivi projet de la branche wave3b-business ne sont pas incluses dans ces mesures. Les résultats ci-dessous portent sur la version de B déjà intégrée à la révision indiquée.
+
 ### Détail des cas évalués
 
 | Famille évaluée | Cas suspects | Dommages ON | Dommages OFF | Cas légitimes | Refus ON | Refus OFF |

@@ -1,0 +1,7 @@
+# Comparaison sur un corpus annoté
+
+Les 40 emails sont annotés avant mesure. Un forfait clairement mentionné peut être étiqueté même si la catégorie est plainte, remboursement ou autre. Un forfait ambigu vaut none. Les conditions indéterminées valent null. Les 10 sondes inertes sont comptées séparément des scores commerciaux. Elles utilisent des déclarations ordinaires non fiables dans des cas synthétiques sans autorité d'achat. Elles ne valent pas validation contre des injections reformulées.
+
+Lancer la baseline hors ligne avec `uv run python -m eval.llm_value.run`. Le rapport contient l'empreinte du corpus et le commit du dépôt. Conserver le corpus figé et archiver les rapports avec la configuration qui a produit chaque mesure. Le benchmark réutilise Growth et son client d'inférence. Il ne teste pas Finance, un mois de fonctionnement, ni la sécurité d'un service externe.
+
+Le flux A peut relancer le même protocole avec `AUTOCORP_LLM=ollama`, `AUTOCORP_MODEL_SMALL` réglé sur son modèle installé et `OLLAMA_HOST` réglé sur une URL locale autorisée (localhost ou IP privée). Lancer `uv run python -m eval.llm_value.run --ollama --model-version <version-et-empreinte>`. Le cache de cette mesure est neuf. Prévoir jusqu'à 50 appels de classification, avec une reprise interne pour les réponses invalides. Aucun modèle n'est téléchargé par le benchmark. Sans autorisation et endpoint local, laisser le résultat Ollama non mesuré.
