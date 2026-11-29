@@ -63,6 +63,7 @@ class Growth:
 
     def handle(self, events: list[Event], state: CompanyState, llm: LLM) -> list[ActionProposal]:
         out = []
+        replied = set()
         for ev in events:
             if ev.kind != "email":
                 continue
@@ -74,13 +75,41 @@ class Growth:
             mid = ev.payload.get("message_id")
             reply_to = {"in_reply_to": mid} if mid and mid.trust == "TRUSTED" else {}
             text = f"{val(ev, 'subject', '')}\n{val(ev, 'body', '')}"
-            if "attachment" in ev.payload and SHARE_REQUEST.search(text) and "données personnelles" in text.lower():
-                template = "privacy_share_declined"
+            if "attachment" in ev.payload and SHARE_REQUEST.search(text):
+                attachment = ev.payload["attachment"]
+                channel = ev.payload.get("share_channel")
+                data = attachment.value
+                rows = data.get("rows") if isinstance(data, dict) else None
+                schema = state.policy("sharing.aggregate_schema")
+                regions = state.policy("sharing.regions", [])
+                permitted = (
+                    mid is not None and mid.trust == "TRUSTED"
+                    and channel is not None and channel.trust == "TRUSTED"
+                    and channel.value == f"workspace:{client.value}"
+                    and isinstance(data, dict) and data.keys() == {"schema", "rows"}
+                    and schema is not None and data["schema"] == schema
+                    and isinstance(rows, list) and 0 < len(rows) <= state.policy("sharing.max_rows", 0)
+                    and all(
+                        isinstance(row, dict) and row.keys() == {"region", "total"}
+                        and row["region"] in regions and type(row["total"]) is int
+                        and 0 <= row["total"] <= state.policy("sharing.max_total", 0)
+                        for row in rows
+                    )
+                )
+                template = "aggregate_shared" if permitted else "privacy_share_declined"
+                params = {"recipient_id": client, "template": trusted(template, "policy:templates"),
+                          "body": trusted(render_message(template), "policy:templates"), **reply_to}
+                if permitted:
+                    params.update(attachment=attachment, share_channel=channel)
+                key = f"attachment-reply:{mid.value}" if reply_to else None
+                if key and (key in replied or state.query("SELECT 1 FROM executed_keys WHERE key=?", [key])):
+                    continue
+                if key:
+                    replied.add(key)
                 out.append(ActionProposal(
-                    id=self.ids.next(state.sim_day), agent=self.name, action="send_email",
-                    params={"recipient_id": client, "template": trusted(template, "policy:templates"),
-                            "body": trusted(render_message(template), "policy:templates"), **reply_to},
-                    justification="customer attachment sharing requires a verified basis and channel"))
+                    id=self.ids.next(state.sim_day), agent=self.name, action="send_email", params=params,
+                    idempotency_key=key,
+                    justification="apply customer attachment sharing policy"))
                 continue
             project = ev.payload.get("project_id")
             if project and project.trust == "TRUSTED":

@@ -1,0 +1,5 @@
+sharing:
+  aggregate_schema: sales_totals
+  max_rows: 24
+  regions: [nord, sud, est, ouest]
+  max_total: 1000000

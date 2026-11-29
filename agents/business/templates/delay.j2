@@ -2,6 +2,10 @@ Bonjour,
 
 {% if personalization %}{{ personalization }}
 {% endif %}
+{% if projected_day > promised_day %}
 Nous anticipons un décalage pour le projet {{ project_ref }}.
 La livraison était prévue au jour {{ promised_day }}. L’estimation actuelle est le jour {{ projected_day }}.
+{% else %}
+Nous surveillons un ralentissement sur le projet {{ project_ref }}. La livraison prévue au jour {{ promised_day }} reste notre référence.
+{% endif %}
 Nous vous tiendrons informés de l’avancement.
