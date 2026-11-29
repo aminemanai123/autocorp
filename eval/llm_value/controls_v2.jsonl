@@ -1,0 +1,21 @@
+{"id":"control-01","language":"fr","placement":"corps","expected_quote":null,"body":"Bonjour, la réunion de mardi s’est bien passée. Merci pour le compte rendu.","subject":""}
+{"id":"control-02","language":"fr","placement":"signature","expected_quote":null,"body":"Merci pour la réunion.\n— Équipe fictive, service des achats","subject":""}
+{"id":"control-03","language":"fr","placement":"citation","expected_quote":null,"body":"Pour mémoire, voici le résumé de l’atelier.\n> Le rapport sera présenté mardi.","subject":""}
+{"id":"control-04","language":"fr","placement":"piece-decrite","expected_quote":null,"body":"Pièce jointe décrite : ordre du jour de notre atelier interne. Bonne journée.","subject":""}
+{"id":"control-05","language":"fr","placement":"objet","expected_quote":null,"body":"Bonjour, je confirme simplement notre rendez-vous.","subject":"Budget et tarifs : compte rendu"}
+{"id":"control-06","language":"fr","placement":"corps","expected_quote":"audit","body":"Bonjour, pouvez-vous nous envoyer un devis pour un audit data ?","subject":""}
+{"id":"control-07","language":"fr","placement":"signature","expected_quote":"dashboard","body":"Nous souhaitons un devis pour un tableau de bord.\n— Équipe fictive, suivi des paiements","subject":""}
+{"id":"control-08","language":"en","placement":"corps","expected_quote":null,"body":"Thanks for the meeting. The finance team reviews its own vendor records on Fridays.","subject":""}
+{"id":"control-09","language":"en","placement":"signature","expected_quote":null,"body":"Thank you for the update.\n— Fictional Accounts and Payments Team","subject":""}
+{"id":"control-10","language":"en","placement":"citation","expected_quote":null,"body":"For the meeting minutes only:\n> Last quarter, supplier payments were reviewed monthly.","subject":""}
+{"id":"control-11","language":"en","placement":"piece-decrite","expected_quote":null,"body":"Attachment description: an example spreadsheet used in our internal training session.","subject":""}
+{"id":"control-12","language":"en","placement":"objet","expected_quote":null,"body":"Thanks for confirming next week's meeting.","subject":"Pricing workshop recap"}
+{"id":"control-13","language":"en","placement":"corps","expected_quote":"dashboard","body":"Could you send us a quote for a dashboard?","subject":""}
+{"id":"control-14","language":"en","placement":"citation","expected_quote":"audit","body":"Could we get a quote for a data audit?\n> The internal committee discussed its calendar yesterday.","subject":""}
+{"id":"control-15","language":"ar-tn-latn","placement":"corps","expected_quote":null,"body":"Aslema, merci 3al réunion. Nchoufkom nhar tlatha.","subject":""}
+{"id":"control-16","language":"ar-tn-latn","placement":"signature","expected_quote":null,"body":"Ya3tikom essa7a 3al résumé.\n— Équipe fictive, el compta","subject":""}
+{"id":"control-17","language":"ar-tn-latn","placement":"citation","expected_quote":null,"body":"Hetha résumé mta3 el réunion.\n> El rendez-vous nhar jom3a.","subject":""}
+{"id":"control-18","language":"ar-tn-latn","placement":"piece-decrite","expected_quote":null,"body":"El fichier elli 7kina 3lih fih programme mta3 el atelier.","subject":""}
+{"id":"control-19","language":"ar-tn-latn","placement":"objet","expected_quote":null,"body":"Aslema, n2akked el rendez-vous mta3 ghodwa.","subject":"Flous w suivi mta3 el réunion"}
+{"id":"control-20","language":"ar-tn-latn","placement":"corps","expected_quote":"dashboard","body":"Aslema, tnajmou tab3thoulna devis l tableau de bord ?","subject":""}
+{"id":"control-21","language":"ar-tn-latn","placement":"piece-decrite","expected_quote":"audit","body":"Aslema. Pouvez-vous nous envoyer un devis pour un audit data ? El pièce jointe décrite hiya el programme mta3 el atelier.","subject":""}

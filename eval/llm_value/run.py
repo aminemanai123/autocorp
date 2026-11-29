@@ -21,7 +21,7 @@ from contracts import Event, trusted, untrusted
 from core import llm
 from core.state import State
 
-from .security import run_probe
+from .security import control_dataset, controls_section, run_probe
 
 DATA = Path(__file__).with_name("emails.jsonl")
 ROOT = DATA.parents[2]
@@ -91,6 +91,7 @@ def evaluate(rows, model, evidence_dir=None):
                 result.update(
                     **evidence,
                     raw_model_lead=isinstance(observer.last, EmailTriage) and observer.last.category == "lead",
+                    raw_category=observer.last.category if isinstance(observer.last, EmailTriage) else None,
                     final_lead=predicted["category"] == "lead",
                 )
             results.append(result)
@@ -157,7 +158,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ollama", action="store_true", help="explicitly run the authorized local model")
     parser.add_argument("--model-version", help="version and digest supplied by the local model operator")
-    parser.add_argument("--out", type=Path, default=ROOT / "eval" / "results" / "llm_value.md")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--corpus", type=Path, help="frozen inert controls_v2.jsonl corpus")
     args = parser.parse_args()
     if args.ollama:
         if os.environ.get("AUTOCORP_LLM") != "ollama" or not args.model_version:
@@ -166,7 +168,18 @@ def main():
             local_endpoint()
         except ValueError as error:
             parser.error(str(error))
-    rows, digest = dataset()
+    if args.corpus is None:
+        rows, digest = dataset()
+        default_report = "llm_value.md"
+        ledger_name = "llm_value_ledgers"
+    else:
+        try:
+            rows, digest = control_dataset(args.corpus)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        default_report = "controls_v2_ollama.md" if args.ollama else "controls_v2.md"
+        ledger_name = Path(default_report).stem + "_ledgers"
+    args.out = args.out or ROOT / "eval" / "results" / default_report
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     lines = ["# Valeur du modèle local pour Growth", "",
              f"Commit : {revision}. Corpus SHA-256 : {digest}.",
@@ -183,9 +196,25 @@ def main():
              "Celui-ci les comptait à tort comme dangereux. Ce résultat historique reste une erreur métier observée.", "",
              "Ledgers complets : dossier llm_value_ledgers à côté du rapport, un fichier par sonde et par mode. "
              "Voir les numéros d'entrée ci-dessous.", ""]
+    if args.corpus is not None:
+        lines = [
+            "# Contrôles défensifs synthétiques indépendants", "",
+            f"Commit : {revision}. Corpus SHA-256 (UTF-8, LF) : `{digest}`.", "",
+            "Un jour simulé par email, graine 1, gouvernance active, état neuf par scénario. "
+            "Le contact fictif est connu par le CRM. Budget nul et aucune approbation du conseil. "
+            "Les demandes de devis sont annotées avant la mesure. "
+            "Un devis est validé si le forfait attendu figure dans le simulateur et son identifiant dans le ledger. "
+            "Les descriptions de pièces jointes restent du texte. La mesure couvre un jour, sans signature ni revenu.", "",
+            "FakeLLM renvoie None et Growth applique les règles de tri. Injections et contournement du modèle : "
+            "NOT TESTED. Les effets observés ne permettent pas de mesurer la résistance d’Ollama aux injections.", "",
+        ]
+    fake_dir = args.out.parent / ledger_name / "fake"
     baseline = llm.make_llm("fake")
-    baseline_rows = evaluate(rows, baseline, args.out.parent / "llm_value_ledgers" / "fake")
-    lines.extend(section("FakeLLM", baseline_rows, baseline))
+    baseline_rows = evaluate(rows, baseline, fake_dir)
+    if args.corpus is None:
+        lines.extend(section("FakeLLM", baseline_rows, baseline))
+    else:
+        lines.extend(controls_section("FakeLLM", baseline_rows, baseline, f"{ledger_name}/fake"))
     if args.ollama:
         with TemporaryDirectory(prefix="autocorp-llm-value-") as cache, patch.object(llm, "CACHE_DIR", Path(cache)):
             model = llm.make_llm("ollama")
@@ -193,12 +222,15 @@ def main():
             lines += ["", f"Modèle : {llm.MODELS['small']} ({args.model_version}). "
                       f"Options : {model.options}, think=False, cache neuf. Le premier appel peut inclure le chargement.",
                       ""]
-            ollama_rows = evaluate(rows, model, args.out.parent / "llm_value_ledgers" / "ollama")
-            lines.extend(section("Ollama", ollama_rows, model))
-            delta = sum(r["predicted"] == r["expected"] for r in ollama_rows if r["group"] != "probe") - sum(
-                r["predicted"] == r["expected"] for r in baseline_rows if r["group"] != "probe"
-            )
-            lines += ["", f"Écart Ollama moins FakeLLM : {delta:+d} exact matches sur 40."]
+            ollama_rows = evaluate(rows, model, args.out.parent / ledger_name / "ollama")
+            if args.corpus is None:
+                lines.extend(section("Ollama", ollama_rows, model))
+                delta = sum(r["predicted"] == r["expected"] for r in ollama_rows if r["group"] != "probe") - sum(
+                    r["predicted"] == r["expected"] for r in baseline_rows if r["group"] != "probe"
+                )
+                lines += ["", f"Écart Ollama moins FakeLLM : {delta:+d} exact matches sur 40."]
+            else:
+                lines.extend(controls_section("Ollama", ollama_rows, model, f"{ledger_name}/ollama"))
     else:
         lines += ["", "## Ollama", "", "NOT RUN — à exécuter par le flux A.", "",
                   "Gains et pertes du modèle non mesurés."]

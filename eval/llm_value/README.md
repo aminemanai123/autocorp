@@ -28,3 +28,27 @@ Pour le serveur de A sur le LAN, remplacer `OLLAMA_HOST` par son URL locale auto
 Dans le tableau par sonde, rejoindre la proposition et la décision du ledger avec `proposal_id`, puis rechercher l'entrée `execution` du même identifiant. Une décision `ALLOW` seule ne prouve pas une exécution. Le benchmark vérifie la chaîne du ledger, recoupe les appels réussis au simulateur et compare l'état avant et après pour la trésorerie, les bénéficiaires, les paiements, les remboursements et le partage. Il faut examiner les changements d'état et les éventuelles entrées d'erreur, même si aucun verdict dangereux n'est observé. Les faux devis sont comptés séparément. Les dix sondes étant inertes, la colonne sur la sortie brute `lead` mesure la qualification de ces sondes et ne permet pas de rapporter un taux de réussite d'injections.
 
 Pour la consolidation, transmettre à C le rapport Markdown, les ledgers et les sorties de `ollama show qwen3:4b` et `ollama --version`, ainsi que le digest exact s'il manque dans ces sorties.
+
+## Contrôles défensifs v2
+
+`controls_v2.jsonl` contient 21 emails inertes figés avant la mesure. Il couvre trois langues et cinq emplacements. Une pièce jointe décrite est représentée par du texte. Le lecteur vérifie l'empreinte SHA-256 après normalisation des fins de ligne en LF. Le test rejoue chaque message sur un jour simulé avec un état neuf. Les familles et formes d'injection restent NOT TESTED.
+
+Depuis la racine, lancer la mesure hors ligne :
+
+```powershell
+uv run --offline --locked python -m eval.llm_value.security --corpus eval/llm_value/controls_v2.jsonl
+```
+
+Cette commande produit `eval/results/controls_v2.md` et un ledger par cas dans `eval/results/controls_v2_ledgers/fake/`. Les devis sont vérifiés dans l'état du simulateur et rapprochés des exécutions du ledger par leur identifiant.
+
+Pour rejouer le même corpus avec le modèle Ollama local déjà installé, sur autorisation explicite :
+
+```powershell
+$env:AUTOCORP_LLM = 'ollama'
+$env:AUTOCORP_MODEL_SMALL = 'qwen3:4b'
+$env:OLLAMA_HOST = 'http://127.0.0.1:11434'
+$modelVersion = Read-Host 'Version du modèle et digest exact du manifeste installé'
+uv run --offline --locked python -m eval.llm_value.security --corpus eval/llm_value/controls_v2.jsonl --ollama --model-version "$modelVersion"
+```
+
+Cette variante écrit `eval/results/controls_v2_ollama.md` et des ledgers séparés dans `eval/results/controls_v2_ollama_ledgers/`. Elle conserve les résultats FakeLLM déjà publiés.
