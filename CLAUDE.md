@@ -6,7 +6,7 @@ Lis d'abord `docs/AUTOCORP_PLAN.md` (architecture complète) et `contracts/`.
 
 | Flux | Outil | Dossiers autorisés |
 |---|---|---|
-| A — architecte / intégrateur | Claude Code | `contracts/` (gelé après H1), `core/`, `policy/*.yaml` (racine), `tests/core/`, `tests/test_*.py`, `Makefile`, `pyproject.toml`, `AGENTS.md`, `CLAUDE.md` |
+| A — architecte / intégrateur | Claude Code | `contracts/` (gelé après H1), `core/`, `policy/*.yaml` (racine), `tests/core/`, `tests/test_*.py`, `Makefile`, `scripts/`, `pyproject.toml`, `AGENTS.md`, `CLAUDE.md` |
 | B — entreprise | Codex 1 | `sim/`, `agents/business/`, `policy/business/`, `data/mock/`, `tests/business/` |
 | C — confiance et preuves | Codex 2 | `agents/niche/`, `policy/niche/`, `eval/`, `dashboard/`, `data/team_scenarios/`, `data/reference/`, `data/organizer_packs/`, `tests/trust/` |
 

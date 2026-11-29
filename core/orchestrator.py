@@ -39,6 +39,9 @@ class Orchestrator:
     def run(self, days: int) -> None:
         self.ledger.append("run_start", 0, {"governance": self.governance, "policy_hash": self.state.policy_hash,
                                             "agents": list(self.agents)})
+        warmup = getattr(self.llm, "warmup", None)
+        if warmup is not None:  # cold start of the local model must not eat the first day's budget
+            self.ledger.append("llm_warmup", 0, warmup())
         for day in range(days):
             self.state.sim_day = day
             events = self.sim.events(day)

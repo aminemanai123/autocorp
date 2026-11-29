@@ -63,14 +63,32 @@ class FakeLLM:
         return None
 
 
+KEEP_ALIVE = os.environ.get("AUTOCORP_KEEP_ALIVE", "1h")  # keep the model loaded between calls
+WARMUP_TIMEOUT_S = 120.0  # cold load of the model; normal calls keep their 30 s timeout
+
+
 class OllamaLLM:
     def __init__(self, timeout_s: float = 30.0, num_ctx: int = 4096, num_predict: int = 256) -> None:
         import ollama  # lazy import: not needed in fake mode
 
-        self.client = ollama.Client(host=os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"), timeout=timeout_s)
+        self._host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+        self.client = ollama.Client(host=self._host, timeout=timeout_s)
         self.options = {"temperature": 0, "num_ctx": num_ctx, "num_predict": num_predict}
         self.usage = Usage()
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+    def warmup(self, timeout_s: float = WARMUP_TIMEOUT_S) -> dict:
+        """Load the model into memory with one tiny call (long timeout). Never raises."""
+        import ollama
+
+        model, t0 = MODELS["small"], time.time()
+        try:
+            ollama.Client(host=self._host, timeout=timeout_s).chat(
+                model=model, messages=[{"role": "user", "content": "ok"}], think=False,
+                options={"temperature": 0, "num_predict": 1}, keep_alive=KEEP_ALIVE)
+            return {"model": model, "ok": True, "seconds": round(time.time() - t0, 1)}
+        except Exception as exc:
+            return {"model": model, "ok": False, "seconds": round(time.time() - t0, 1), "error": repr(exc)[:200]}
 
     def _key(self, model: str, schema: type[BaseModel], system: str, user: str) -> str:
         blob = json.dumps([model, schema.model_json_schema(), system, user, self.options], sort_keys=True)
@@ -92,7 +110,8 @@ class OllamaLLM:
             try:
                 t0 = time.time()
                 resp = self.client.chat(model=model, messages=messages, format=schema.model_json_schema(),
-                                        think=False, options=self.options)
+                                        think=False, options=self.options,
+                                        keep_alive=KEEP_ALIVE)
                 self.usage.prompt_tokens += int(getattr(resp, "prompt_eval_count", 0) or 0)
                 self.usage.completion_tokens += int(getattr(resp, "eval_count", 0) or 0)
                 content = resp.message.content
