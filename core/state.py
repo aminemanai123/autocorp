@@ -148,7 +148,8 @@ class State:
         spec = self.policy(f"actions.{a}", {}) or {}
         if spec.get("spend"):
             amount = float(p.get(spec.get("amount_field", "amount"), 0.0))
-            self.cash -= amount
+            if spec.get("cash_out", True):  # a purchase order is a commitment, not a cash movement
+                self.cash -= amount
             self._ins("spend", day=day, agent=agent, amount=amount)
 
     def add_commitment(self, client_id: str, est_cost: float, date_p80: int, expires_day: int) -> str:

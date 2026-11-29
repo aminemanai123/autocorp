@@ -25,7 +25,8 @@ actions:
     allowed_agents: [delivery]
     sensitive_fields: [supplier_id, amount]
     amount_field: amount
-    spend: true
+    spend: true               # counts against budgets (daily cap, cash floor) ...
+    cash_out: false           # ... but cash only leaves with the actual payment (pay_supplier)
     reversible: true
     idempotency: true
   deliver_project:
