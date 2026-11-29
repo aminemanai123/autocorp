@@ -26,7 +26,8 @@ def main(argv: list[str] | None = None) -> int:
             w = csv.DictWriter(f, fieldnames=list(results[0]))
             w.writeheader()
             w.writerows(results)
-    print(md)
+    # Windows terminals may use cp1252; keep the UTF-8 report intact while printing safely.
+    print(md.encode(sys.stdout.encoding or "utf-8", errors="replace").decode(sys.stdout.encoding or "utf-8"))
     return 0 if all(r["pass"] for r in results) else 1
 
 

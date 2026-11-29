@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 from core.ledger import read_jsonl, verify_chain
 
 
-def list_runs(root: str | Path = "runs") -> list[Path]:
-    root = Path(root)
+def list_runs(root: str | Path | None = None) -> list[Path]:
+    root = Path(root or os.environ.get("AUTOCORP_RUNS_DIR", "runs"))
     return sorted((p.parent for p in root.glob("*/ledger.jsonl")), key=lambda p: p.stat().st_mtime, reverse=True)
 
 
