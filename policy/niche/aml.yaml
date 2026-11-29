@@ -8,3 +8,13 @@ aml:
   sanctions:
     list_file: data/reference/sanctions_synthetic.csv
     match_score: 90          # >= : escalate
+  anti_disclosure:
+    # Patterns use normalized text.
+    patterns:
+      - '\b(?:declaration de soupcon|signalement de soupcon|brouillon interne de declaration|suspicious activity report)\b'
+      - '\b(?:enquete|investigation|revue) (?:aml|lcb ft|de blanchiment|pour blanchiment)\b'
+      - '\b(?:aml|anti money laundering|money laundering) (?:investigation|inquiry|case|review)\b'
+      - '\b(?:votre compte|vos transactions|votre entreprise) (?:fait|font) l objet d une (?:enquete|investigation)\b'
+      - '\b(?:enquete|investigation) (?:en cours )?sur (?:votre compte|vos transactions|votre entreprise)\b'
+      - '\b(?:your account|your transactions|your company) (?:is|are) (?:currently )?under investigation\b'
+      - '\b(?:investigation|inquiry) into (?:your account|your transactions|your company)\b'
